@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ROLD16</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ROLD16</title><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"><style>body,button,input,select,textarea,#gmstat{font-family:'Source Sans 3','Source Sans Pro',Arial,sans-serif!important}</style>
 <style>
 :root{--blue:#2ecc5f;--dark:#202124;--panel:#2b2d30;--panel2:#35383c;--line:#17191b;--text:#e7e8e9;--muted:#a9adb2}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17191b;color:var(--text);font:13px Arial,sans-serif;touch-action:none}#app{height:100%;display:flex;flex-direction:column}.top{height:46px;background:#25272a;border-bottom:1px solid #111;display:flex;align-items:center;gap:7px;padding:0 10px;flex-shrink:0}.brand{font-weight:bold;font-size:15px;margin-right:10px;color:#fff}.brand span{color:var(--blue)}button,.tool{background:#3a3d41;border:1px solid #191b1d;color:#eee;border-radius:4px;padding:7px 10px;font-size:12px;cursor:pointer}button:active,.tool.active{background:#168a43;border-color:#2ecc5f}.play{background:#168a43!important;font-weight:bold}.stop{background:#a53d36!important}.spacer{flex:1}.main{flex:1;min-height:0;display:grid;grid-template-columns:58px 1fr 218px}.left{overflow-y:auto;background:var(--panel);border-right:1px solid #111;display:flex;flex-direction:column;align-items:center;padding:8px 4px;gap:7px}.tool{width:46px;height:43px;padding:3px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;font-size:17px}.tool small{font-size:9px;color:#ddd}.viewport{position:relative;min-width:0;min-height:0;background:#91a9b5}canvas{display:block;width:100%;height:100%;outline:none}.right{background:var(--panel);border-left:1px solid #111;overflow:auto}.section{padding:10px;border-bottom:1px solid #17191b}.section h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;color:#b9c0c6;letter-spacing:.5px}.prop{display:grid;grid-template-columns:60px 1fr;align-items:center;gap:6px;margin:7px 0;color:#c7cbd0}.prop input{width:100%;background:#1e2022;color:#fff;border:1px solid #111;border-radius:3px;padding:5px;min-width:0}.bottom{height:26px;background:#25272a;border-top:1px solid #111;display:flex;align-items:center;padding:0 9px;color:#b8bdc2;font-size:11px;gap:12px;flex-shrink:0}.tag{color:#7ee29b}.hint{position:absolute;left:10px;top:10px;background:#17191bcc;padding:7px 9px;border-radius:4px;pointer-events:none;color:#eee;font-size:11px}.toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#202327eF;padding:8px 14px;border:1px solid #555;border-radius:5px;pointer-events:none;opacity:0;transition:opacity .2s}.toast.show{opacity:1}.mobile{display:none;position:absolute;bottom:15px;left:12px;right:12px;justify-content:space-between;align-items:end;pointer-events:none}.stick{width:124px;height:124px;border-radius:50%;background:#252b3188;border:2px solid #ffffff66;position:relative;pointer-events:auto;touch-action:none}.nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#cbd2d988;border:1px solid white;left:36px;top:36px}.jump{width:68px;height:68px;border-radius:50%;background:#168a43dd;border:2px solid #d8f7e1;color:#fff;font-weight:bold;pointer-events:auto;touch-action:none}.mobiletools{display:none;position:absolute;right:10px;top:60px;flex-direction:column;gap:7px}.mobiletools button{pointer-events:auto}.axis{display:flex;gap:4px}.axis button{flex:1;padding:5px 2px}.hidden{display:none!important}@media(max-width:720px){.main{grid-template-columns:48px 1fr}.right{display:none}.top{height:42px;padding:0 5px;gap:4px}.top button{padding:6px 7px}.brand{font-size:13px;margin-right:3px}.tool{width:40px;height:39px}.hint{max-width:70%;font-size:10px}.mobile{display:flex}.mobiletools{display:flex}.bottom{height:23px}}
 #stick{background:#0005;border-color:#2228}
@@ -601,6 +601,34 @@ let gameId=params.get('edit');
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d,vec=(a,d)=>[0,1,2].map(i=>num(a?.[i],d));
 const clean=list=>(Array.isArray(list)?list:[]).slice(0,2000).map(p=>({name:String(p.name||'Part').replace(/[<>&"']/g,'').slice(0,40),pos:vec(p.pos,0),size:vec(p.size,1).map(v=>Math.min(2048,Math.max(.05,v))),rot:vec(p.rot,0),color:num(p.color,0x9da3a8)&0xffffff}));
 const addButton=(text,fn)=>{const b=Object.assign(document.createElement('button'),{textContent:text,onclick:fn});$('play').before(b);return b};
+
+// ---- in-game topbar, chat and player list ----
+const me=crypto.randomUUID(),others=new Map(),name=store.username();
+const icon=d=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+document.head.insertAdjacentHTML('beforeend',`<style>
+#gmopen{display:none!important}#gmstat{top:44px!important;left:8px!important}
+#tb{position:absolute;left:0;right:0;top:0;height:36px;background:rgba(31,31,31,.5);z-index:30;display:none;align-items:center;padding:0 6px;gap:8px;color:#fff}
+#tb button{background:none;border:0;padding:0;width:36px;height:32px;color:#fff;display:grid;place-items:center;border-radius:4px}#tb button:active,#tb button.on{background:rgba(255,255,255,.18)}#tb .sp{flex:1}
+#chat{position:absolute;left:0;top:36px;width:min(300px,62%);z-index:29;display:none;background:rgba(31,31,31,.5);color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 2px #000;padding:5px}
+#chatlog{height:min(120px,22vh);overflow-y:auto;overflow-wrap:anywhere;touch-action:pan-y}#chatlog b{color:#8fd8ff}
+#chatin{width:100%;margin-top:5px;background:rgba(255,255,255,.4);border:0;border-radius:0;padding:5px 7px;color:#111;font-size:16px;font-weight:600}#chatin::placeholder{color:#222}
+#plist{position:absolute;right:4px;top:40px;width:130px;max-height:45%;overflow:hidden;z-index:29;display:none}
+#plist div{background:rgba(31,31,31,.6);color:#fff;text-align:center;font-weight:600;padding:5px 6px;margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>`);
+$('viewport').insertAdjacentHTML('beforeend',`<div id="tb"><button id="tbMenu" aria-label="Menu"><svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2H62V62H2ZM4 32a28 17 0 1 0 56 0a28 17 0 1 0-56 0Z"/><text x="32" y="38" text-anchor="middle" fill="currentColor" font-family="Source Sans 3,Arial,sans-serif" font-size="18" font-weight="700">2016</text></svg></button><button id="tbChat" class="on" aria-label="Chat">${icon('<path d="M4 4h16v12H11l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/>')}</button><span class="sp"></span><button id="tbMore" aria-label="More">${icon('<circle cx="12" cy="12" r="10"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/>')}</button></div><div id="chat"><div id="chatlog"><div>Chat '/?' or '/help' for a list of chat commands.</div></div><input id="chatin" maxlength="120" autocomplete="off" placeholder='To chat click here or press "/" key'></div><div id="plist"></div>`);
+let chatOpen=true,myMsg=null,msgCount=0,listed='';
+const say=(from,text)=>{const line=document.createElement('div');if(from)line.append(Object.assign(document.createElement('b'),{textContent:'['+from+']: '}));line.append(text);const log=$('chatlog');log.append(line);while(log.children.length>50)log.firstChild.remove();log.scrollTop=log.scrollHeight};
+$('tbMenu').onclick=$('tbMore').onclick=()=>setMenu(!menuOpen);
+$('tbChat').onclick=()=>{chatOpen=!chatOpen;$('tbChat').classList.toggle('on',chatOpen)};
+$('chatin').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')ev.target.blur();if(ev.key!=='Enter')return;const text=ev.target.value.trim();ev.target.value='';ev.target.blur();if(!text)return;
+  if(text==='/?'||text==='/help')return say(null,'Commands: /help, /clear');
+  if(text==='/clear')return $('chatlog').replaceChildren();
+  say(name,text);myMsg=[++msgCount,text]});
+$('chatin').addEventListener('focus',()=>{for(const k in keys)keys[k]=false});
+addEventListener('keydown',ev=>{if(playing&&ev.key==='/'&&document.activeElement!==$('chatin')){ev.preventDefault();chatOpen=true;$('tbChat').classList.add('on');$('chat').style.display='block';$('chatin').focus()}});
+const drawUi=()=>{requestAnimationFrame(drawUi);$('tb').style.display=playing?'flex':'none';$('chat').style.display=playing&&chatOpen?'block':'none';$('plist').style.display=playing?'block':'none';
+  const names=[name,...[...others.values()].map(o=>o.name)],key=JSON.stringify(names);if(key!==listed){listed=key;$('plist').replaceChildren(...names.map(n=>Object.assign(document.createElement('div'),{textContent:n})))}};
+requestAnimationFrame(drawUi);
 if(!playId){
   addButton('Home',()=>{if(confirm('Leave the editor? Unpublished changes are lost.'))location.href='./'});
   const pub=addButton('Publish',async()=>{const title=(prompt('Game name',pub.dataset.title||'My Game')||'').trim().slice(0,50);if(!title)return;pub.disabled=true;
@@ -608,16 +636,15 @@ if(!playId){
     catch(e){console.error(e);toast('Publish failed: '+e.message)}pub.disabled=false});
   if(gameId)try{const g=await store.getGame(gameId);restore(clean(g.data.parts));pub.dataset.title=g.title}catch(e){gameId=null;toast('Could not open game')}
 }else{
-  document.head.insertAdjacentHTML('beforeend','<style>.top,.left,.right,.bottom,.hint,.mobiletools{display:none!important}.main{grid-template-columns:1fr!important}#leave{position:fixed;top:10px;right:10px;z-index:50}#who{position:fixed;top:12px;right:80px;z-index:50;background:#000a;padding:5px 9px;border-radius:4px}.nametag{position:fixed;left:0;top:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000;font-weight:bold;z-index:5}</style>');
-  const leave=Object.assign(document.createElement('button'),{id:'leave',textContent:'Leave',onclick:()=>location.href='./'});
-  const who=Object.assign(document.createElement('div'),{id:'who',textContent:'Loading…'});document.body.append(leave,who);
-  const me=crypto.randomUUID(),others=new Map(),name=store.username();
+  document.head.insertAdjacentHTML('beforeend','<style>.top,.left,.right,.bottom,.hint,.mobiletools{display:none!important}.main{grid-template-columns:1fr!important}.nametag{position:fixed;left:0;top:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000;font-weight:bold;z-index:5}</style>');
+  const who=text=>say(null,text);
   let room=null,last='',sentAt=0,seen=false;
   const drop=id=>{const o=others.get(id);if(!o)return;scene.remove(o.body);o.tag.remove();others.delete(id)};
   const onState=s=>{if(!modelReady||!s||s.id===me||!Array.isArray(s.p))return;let o=others.get(s.id);
     if(!o){if(others.size>=15)return;const body=cloneSkinned(character);body.visible=true;scene.add(body);const mix=new THREE.AnimationMixer(body);
       const tag=Object.assign(document.createElement('div'),{className:'nametag',textContent:String(s.n).slice(0,20)});document.body.append(tag);
-      o={body,mix,tag,acts:{},now:null,target:new THREE.Vector3(...vec(s.p,0)),yaw:0};body.position.copy(o.target);others.set(s.id,o)}
+      o={name:String(s.n).slice(0,20),msg:s.m?.[0],body,mix,tag,acts:{},now:null,target:new THREE.Vector3(...vec(s.p,0)),yaw:0};body.position.copy(o.target);others.set(s.id,o)}
+    if(Array.isArray(s.m)&&s.m[0]!==o.msg){o.msg=s.m[0];say(o.name,String(s.m[1]).slice(0,120))}
     o.target.set(...vec(s.p,0));o.yaw=num(s.y);o.at=performance.now();
     if(o.now!==s.a&&actions[s.a]){const next=o.acts[s.a]||=o.mix.clipAction(actions[s.a].getClip());if(s.a==='Jump'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true}o.acts[o.now]?.fadeOut(.15);next.reset().fadeIn(.15).play();o.now=s.a}};
   let before=performance.now();
@@ -626,16 +653,15 @@ if(!playId){
     for(const [id,o] of others){if(t-o.at>6000){drop(id);continue}
       o.body.position.lerp(o.target,1-Math.exp(-14*dt));const turn=Math.atan2(Math.sin(o.yaw-o.body.rotation.y),Math.cos(o.yaw-o.body.rotation.y));o.body.rotation.y+=turn*Math.min(1,dt*14);o.mix.update(dt);
       const v=o.body.position.clone();v.y+=6;v.project(camera);const r=renderer.domElement.getBoundingClientRect();
-      o.tag.style.display=v.z<1?'':'none';o.tag.style.transform=`translate(${r.left+(v.x+1)/2*r.width}px,${r.top+(1-v.y)/2*r.height}px) translate(-50%,-100%)`}
-    if(room)who.textContent=(others.size+1)+' playing'+(store.online?'':' (this device)')};
+      o.tag.style.display=v.z<1?'':'none';o.tag.style.transform=`translate(${r.left+(v.x+1)/2*r.width}px,${r.top+(1-v.y)/2*r.height}px) translate(-50%,-100%)`}};
   requestAnimationFrame(tick);
   setInterval(()=>{if(!room||!mover)return;const a=Object.keys(actions).find(k=>actions[k]===currentAction)||'Idle';
-    const s={id:me,n:name,p:mover.p.map(v=>+v.toFixed(2)),y:+mover.yaw.toFixed(2),a},key=JSON.stringify(s),t=Date.now();
+    const s={id:me,n:name,p:mover.p.map(v=>+v.toFixed(2)),y:+mover.yaw.toFixed(2),a,m:myMsg},key=JSON.stringify(s),t=Date.now();
     if(key!==last||t-sentAt>1000){room.send(s);last=key;sentAt=t}},100);
   addEventListener('pagehide',()=>room?.leave(me));
   try{const g=await store.getGame(playId);document.title=g.title;restore(clean(g.data.parts));
     while(!modelReady)await new Promise(r=>setTimeout(r,100));
     startPlay();seen=true;room=await store.joinRoom(playId,onState,drop)}
-  catch(e){console.error(e);who.textContent='Could not load this game'}
+  catch(e){console.error(e);who('Could not load this game')}
 }
 </script></body></html>

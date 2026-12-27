@@ -1,7 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%20width%3D%2264%22%20height%3D%2264%22%20aria-hidden%3D%22true%22%3E%3Cpath%20fill%3D%22%23168a43%22%20fill-rule%3D%22evenodd%22%20d%3D%22M2%202H62V62H2ZM4%2032a28%2017%200%201%200%2056%200a28%2017%200%201%200-56%200Z%22/%3E%3Ctext%20x%3D%2232%22%20y%3D%2238%22%20text-anchor%3D%22middle%22%20fill%3D%22%23168a43%22%20font-family%3D%22Source%20Sans%203%2CArial%2Csans-serif%22%20font-size%3D%2218%22%20font-weight%3D%22700%22%3E2016%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#e3e3e3;color:#333;font:15px 'Source Sans 3',Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#e3e3e3;color:#333;font:15px 'Source Sans 3','Source Sans Pro',Arial,sans-serif}button,input{font-family:inherit}
+header .logo{display:flex;align-items:center;gap:7px}
 header{background:#168a43;color:#fff;display:flex;align-items:center;gap:22px;padding:0 16px;height:44px;position:sticky;top:0}
 header a{color:#fff;text-decoration:none}header b{font-size:22px}
 #q{flex:1;max-width:460px;min-width:0;margin-left:auto;border:0;border-radius:4px;padding:7px 10px}
@@ -15,7 +18,7 @@ main{flex:1;padding:20px 28px;min-width:0}h1,h2{font-weight:400}
 .card div:not(.thumb){padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card small{color:#888}
 @media(max-width:600px){nav{width:110px}main{padding:12px}header{gap:12px}}
 </style></head><body>
-<header><a href="./"><b>ROLD</b></a><a href="./">Games</a><a href="editor.html">Develop</a><input id="q" placeholder="Search"></header>
+<header><a class="logo" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2H62V62H2ZM4 32a28 17 0 1 0 56 0a28 17 0 1 0-56 0Z"/><text x="32" y="38" text-anchor="middle" fill="currentColor" font-family="Source Sans 3,Arial,sans-serif" font-size="18" font-weight="700">2016</text></svg><b>ROLD</b></a><a href="./">Games</a><a href="editor.html">Develop</a><input id="q" placeholder="Search"></header>
 <div class="wrap"><nav><strong id="me"></strong><a href="./">Home</a><a href="editor.html">Create a game</a><button id="rename">Change name</button></nav>
 <main><h1>Home</h1><p id="note"></p><h2>Games</h2><div id="games">Loading…</div></main></div>
 <script src="config.js"></script>
