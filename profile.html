@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD profile</title>
+<style>body{margin:0;background:#e3e3e3;font:16px Arial,sans-serif;color:#222}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700}main{max-width:600px;margin:auto;padding:14px;overflow-wrap:anywhere}p{background:#fff;padding:8px;border-radius:6px}input,button{font:inherit;padding:8px}input{width:65%}</style></head><body>
+<header><a href="./">ROLD</a></header><main><h1 id="name">Messages</h1><button id="add" hidden>Add friend</button><div id="games"></div><div id="list"></div><form id="form" hidden><input id="body" maxlength="300" placeholder="Message" required> <button>Send</button></form><p id="note" hidden></p></main>
+<script src="config.js"></script><script type="module">
+import * as store from './store.js';
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),uid=q.get('uid'),name=q.get('name')||'Player';
+const link=(text,href)=>{const p=document.createElement('p'),a=document.createElement('a');a.textContent=text;a.href=href;p.append(a);return p};
+const fail=e=>{$('note').hidden=false;$('note').textContent=e.message};
+async function draw(){const me=await store.myId(),all=await store.messages();
+ if(uid){$('list').replaceChildren(...all.filter(m=>(m.sender===uid&&m.recipient===me)||(m.sender===me&&m.recipient===uid)).reverse().map(m=>{const p=document.createElement('p');p.textContent=(m.sender===me?'You: ':name+': ')+m.body;return p}));return}
+ const seen=new Set();$('list').replaceChildren(...all.filter(m=>m.recipient===me&&!seen.has(m.sender)&&seen.add(m.sender)).map(m=>link(m.sender_name+': '+m.body,'profile.html?uid='+m.sender+'&name='+encodeURIComponent(m.sender_name))))}
+try{if(!store.online)throw Error('Messages need the online setup in config.js.');
+ if(uid){$('name').textContent=name+' #'+uid.slice(0,4);if(uid!==await store.myId()){$('form').hidden=$('add').hidden=false}
+  $('games').replaceChildren(...(await store.gamesBy(uid)).map(g=>link(g.title,'game.html?id='+g.id)))}
+ await draw();setInterval(()=>draw().catch(fail),4000)}catch(e){fail(e)}
+$('add').onclick=()=>store.friend(uid,'add').then(()=>$('add').textContent='Sent').catch(fail);
+$('form').onsubmit=async e=>{e.preventDefault();const t=$('body').value.trim();if(!t)return;try{await store.sendMessage(uid,t);$('body').value='';await draw()}catch(x){fail(x)}};
+</script></body></html>

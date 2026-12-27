@@ -36,8 +36,8 @@ export async function getGame(id) {
   if (error) throw error;
   return data;
 }
-export async function publish(id, title, parts) {
-  const row = { title, author: username(), data: { parts } };
+export async function publish(id, title, parts, lighting) {
+  const row = { title, author: username(), data: { parts, lighting } };
   if (!online) {
     const all = local(); let g = all.find(x => x.id === id);
     if (g) Object.assign(g, row); else all.unshift(g = { id: crypto.randomUUID(), ...row });
@@ -110,4 +110,21 @@ export async function people(q = null) {
 export async function friend(target, action) {
   await userId();
   ok(await (await client()).rpc('friend', { p_target: target, p_action: action }));
+}
+export async function ratings(ids) {
+  if (!online || !ids.length) return [];
+  return ok(await (await client()).from('votes').select('game,liked,tier').in('game', ids));
+}
+export async function messages() {
+  if (!online) return [];
+  await userId();
+  return ok(await (await client()).from('messages').select('*').order('created_at', { ascending: false }).limit(200));
+}
+export async function sendMessage(recipient, body) {
+  await userId();
+  ok(await (await client()).from('messages').insert({ recipient, body, sender_name: username() }));
+}
+export async function gamesBy(owner) {
+  if (!online) return [];
+  return ok(await (await client()).from('games').select('id,title').eq('owner', owner));
 }
