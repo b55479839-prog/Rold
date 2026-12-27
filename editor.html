@@ -196,9 +196,9 @@ class AutoRotateController{
 }
 class Mover{
   constructor(boxes,spawn){this.boxes=boxes;this.p=[...spawn];this.v=[0,0,0];this.yaw=Math.PI;this.turner=new AutoRotateController();this.climbing=false;this.noClimb=0;this.grounded=false;this.wantJump=false}
-  jump(){if(this.grounded||this.climbing||this.hop>0||this.coyote>0)this.wantJump=true}
+  jump(){if(this.grounded||this.climbing||this.hop>0||this.coyote>0||this.onClimb>0)this.wantJump=true}
   seamTop(){ // wallhop: the legs clip the top edge of a part
-    const c=Math.cos(this.yaw),s=Math.sin(this.yaw),axes=[[c,0,-s],[0,1,0],[s,0,c]],half=[1,1,.5];
+    const c=Math.cos(this.yaw),s=Math.sin(this.yaw),axes=[[c,0,-s],[0,1,0],[s,0,c]],half=[1,1,.75];
     const near=this.boxes.filter(b=>!b.climb&&overlap([this.p[0],this.p[1]+1,this.p[2]],half,b,axes));
     const span=b=>{const r=b.h.reduce((t,h,i)=>t+h*Math.abs(b.axes[i][1]),0);return [b.c[1]-r,b.c[1]+r]};
     for(const low of near){const top=span(low)[1];
@@ -209,20 +209,19 @@ class Mover{
   wallhop(dt){
     let signedTurn=Math.atan2(Math.sin(this.yaw-(this.lastYaw??this.yaw)),Math.cos(this.yaw-(this.lastYaw??this.yaw)));this.lastYaw=this.yaw;this.lastTurn=signedTurn;
     this.flick=(this.flick||0)*Math.exp(-dt*12)+Math.abs(signedTurn);
+    const heading=this.input;
+    if(this.lockYaw==null&&this.onClimb>0&&heading!=null&&this.lastInput!=null)signedTurn=Math.atan2(Math.sin(heading-this.lastInput),Math.cos(heading-this.lastInput)),this.flick+=Math.abs(signedTurn);
+    this.lastInput=heading;
     this.hop=Math.max(0,(this.hop||0)-dt);this.soft=Math.max(0,(this.soft||0)-dt);
     if(this.grounded){ // flicking works on the ground too
       if(this.hop<=0)this.hopTop=null}
     // Truss flick: jump while making a quick ~45 degree camera turn in shift lock / first person.
     // Keep this separate from ordinary-part seam detection below.
     this.onClimb=this.trussClimbing?.25:Math.max(0,(this.onClimb||0)-dt);
+    // Remember a turn for a moment, so it can come just before or just after the jump.
+    this.turned=this.flick>=.34?.2:Math.max(0,(this.turned||0)-dt);
     if(this.onClimb>0){
-      if(this.wantJump&&this.flick>=.35){
-        this.hop=.25;
-        this.flickTop=this.legTop();
-        this.flickSide=Math.sign(this.lastTurn||1);
-        this.flick=0;
-        this.onClimb=0;
-      }
+      if(this.wantJump&&this.turned>0){this.hop=.25;this.flickTop=this.legTop();this.flick=this.turned=this.onClimb=0}
       return;
     }
     if(this.flick<.35)return; // needs a quick flick, about 20 degrees or more
@@ -232,7 +231,7 @@ class Mover{
   reach(){return !this.climbing&&Math.hypot(this.v[0],this.v[2])>8?.25:.5} // gap from body to surface: .25 when walking in, .5 when slow or already on
   torsoProbe(){
     const sin=Math.sin(this.yaw),cos=Math.cos(this.yaw),gap=this.reach(),axes=[[cos,0,-sin],[0,1,0],[sin,0,cos]];
-    return {centre:[this.p[0]+sin*gap,this.p[1]+2,this.p[2]+cos*gap],half:[.5,1.5,.3],axes};
+    return {centre:[this.p[0]+sin*gap,this.p[1]+1.8,this.p[2]+cos*gap],half:[.5,1.7,.3],axes};
   }
   touchingRungs(){
     const {centre,half,axes}=this.torsoProbe();
@@ -417,14 +416,14 @@ class Mover{
   }
   step(dt,dirX,dirZ){
     const oldX=this.v[0],oldZ=this.v[2];
-    const moving=Math.hypot(dirX,dirZ)>.05,wasGrounded=this.grounded,fromY=this.p[1];
+    this.input=Math.hypot(dirX,dirZ)>.05?Math.atan2(dirX,dirZ):null;const moving=Math.hypot(dirX,dirZ)>.05,wasGrounded=this.grounded,fromY=this.p[1];
     this.onGround=wasGrounded;this.ladder=this.ladderAhead();
     this.drive(dt,dirX,dirZ,wasGrounded);
     let jumped=false;
     this.wallhop(dt);
     this.climbStep(dt,dirX,dirZ,wasGrounded);
     if(!wasGrounded)this.coyote=Math.max(0,(this.coyote||0)-dt);
-    if(this.wantJump&&(wasGrounded||this.hop>0||this.coyote>0)){if(this.hop>0){if(this.flickTop!=null){this.p[1]=Math.max(this.p[1],this.flickTop);this.soft=.35;this.flickTop=null}const side=this.flickSide||0,fx=Math.sin(this.yaw),fz=Math.cos(this.yaw),sx=Math.cos(this.yaw),sz=-Math.sin(this.yaw);this.v[0]=-fx*TUNE.kickOff+sx*side*16;this.v[2]=-fz*TUNE.kickOff+sz*side*16;this.flickSide=0}this.jumpTime=TUNE.jumpTime;jumped=true;this.standJump=wasGrounded&&Math.hypot(this.v[0],this.v[2])<2&&!(this.hop>0);this.hop=0;this.coyote=0}
+    if(this.wantJump&&(wasGrounded||this.hop>0||this.coyote>0)){if(this.hop>0){if(this.flickTop!=null){this.p[1]=Math.max(this.p[1],this.flickTop);this.soft=.35;this.flickTop=null}}this.jumpTime=TUNE.jumpTime;jumped=true;this.standJump=wasGrounded&&Math.hypot(this.v[0],this.v[2])<2&&!(this.hop>0);this.hop=0;this.coyote=0}
     this.wantJump=false;
     if(this.jumpTime>0){this.jumpTime-=dt;this.v[1]+=(TUNE.jumpKp*(TUNE.jump-this.v[1])+TUNE.gravity)*dt;if(TUNE.jump-this.v[1]<.5)this.jumpTime=0} // stop once up to speed, so height is unchanged
     this.v[1]=Math.max(-TUNE.maxFall,this.v[1]-TUNE.gravity*dt);
