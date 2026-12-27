@@ -293,15 +293,15 @@ class Mover{
     if(this.climbing&&!was)this.grabY=this.p[1];
     if(this.climbing&&this.thin&&this.p[1]>Math.max(this.thin[1]-1.6,this.grabY+.3)){
       const tall=this.thin[1]-this.thin[0]>1.05; // over 1 stud: slip and regrab. 1 stud: just enough hop to get on top
-      this.climbing=false;this.noClimb=.024;this.v[1]=tall?-5:Math.sqrt(2*TUNE.gravity*Math.max(0,this.thin[1]-this.p[1]+.25));
+      this.climbing=false;this.noClimb=.045;this.v[1]=tall?-5:Math.sqrt(2*TUNE.gravity*Math.max(0,this.thin[1]-this.p[1]+.25));
     }
     // hands reached a plain part with nothing climbable there: freefall, then grab again lower down
-    if(this.climbing&&this.deadEnd()){this.climbing=false;this.noClimb=.024;this.v[1]=-5}
-    if(this.climbing&&!this.facingClimb()){this.climbing=false;if(was)this.noClimb=.024} // turned past 45: fall, with no top pop
+    if(this.climbing&&this.deadEnd()){this.climbing=false;this.noClimb=.045;this.v[1]=-5}
+    if(this.climbing&&!this.facingClimb()){this.climbing=false;if(was)this.noClimb=.045} // turned past 45: fall, with no top pop
     if(this.climbing){
-      if(this.wantJump&&this.hop>0){this.climbing=false;this.noClimb=.024} // flicked: jump straight up
+      if(this.wantJump&&this.hop>0){this.climbing=false;this.noClimb=.045} // flicked: jump straight up
       else if(this.wantJump){this.jumped=true; // hop off backwards
-        this.climbing=false;this.noClimb=.024;this.wantJump=false;
+        this.climbing=false;this.noClimb=.045;this.wantJump=false;
         const push=this.ledge!=null?8:-TUNE.kickOff; // jump goes up onto a low ledge, off backwards from a ladder
         this.v=[Math.sin(this.yaw)*push,TUNE.jump,Math.cos(this.yaw)*push];
       }else{
@@ -503,11 +503,11 @@ document.head.insertAdjacentHTML('beforeend',`<link href="https://fonts.googleap
 .gr>span{width:146px}.gr>div{flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding-right:8px;color:#c9cdd0}
 .gr i{flex:1;height:10px;background:rgba(255,255,255,.14);transition:background .15s}.gr i.f{background:#1783c4}
 #gm .gr button.a{font-size:17px;width:18px;line-height:16px}#gm .gr button.c{font-size:14px;border:1.5px solid #fff;border-radius:50%;width:14px;height:14px;line-height:10px}
-.gdrop{background:#e311d8;border:1px solid #fff;height:21px;padding:0 6px;color:#fff!important}
-.gcard{background:rgba(95,55,105,.6);height:32px;margin-bottom:6px;display:flex;align-items:center;gap:10px;padding:0 8px;font-size:13px}
+.gdrop{background:#168a43;border:1px solid #fff;height:21px;padding:0 6px;color:#fff!important}
+.gcard{background:rgba(35,100,60,.6);height:32px;margin-bottom:6px;display:flex;align-items:center;gap:10px;padding:0 8px;font-size:13px}
 #gmfoot{position:absolute;left:12px;right:12px;bottom:8px;display:flex;gap:6px}
-#gm #gmfoot button{flex:1;height:32px;background:#9d1f97;display:flex;align-items:center;transition:background .15s,transform .1s}
-#gm #gmfoot button:hover{background:#e311d8;box-shadow:inset 0 0 0 1px #fff}#gm #gmfoot button:active{transform:scale(.95)}
+#gm #gmfoot button{flex:1;height:32px;background:#0f6a31;display:flex;align-items:center;transition:background .15s,transform .1s}
+#gm #gmfoot button:hover{background:#168a43;box-shadow:inset 0 0 0 1px #fff}#gm #gmfoot button:active{transform:scale(.95)}
 #gmfoot b{border:1.5px solid #fff;border-radius:2px;width:22px;height:22px;margin-left:6px;display:grid;place-items:center;font-size:11px}#gmfoot span{flex:1}
 #gmopen{position:absolute;left:8px;top:8px;width:34px;height:34px;z-index:20;border:0;border-radius:6px;background:rgba(20,20,22,.75);color:#fff;font-size:18px}
 #gmstat{position:absolute;left:50px;top:10px;z-index:20;font:11px monospace;color:#fff;background:rgba(0,0,0,.55);padding:3px 6px;pointer-events:none}
