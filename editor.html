@@ -623,12 +623,41 @@ $('tbChat').onclick=()=>{chatOpen=!chatOpen;$('tbChat').classList.toggle('on',ch
 $('chatin').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')ev.target.blur();if(ev.key!=='Enter')return;const text=ev.target.value.trim();ev.target.value='';ev.target.blur();if(!text)return;
   if(text==='/?'||text==='/help')return say(null,'Commands: /help, /clear');
   if(text==='/clear')return $('chatlog').replaceChildren();
-  say(name,text);myMsg=[++msgCount,text]});
+  say(name,text);addBubble(myState,text);myMsg=[++msgCount,text]});
 $('chatin').addEventListener('focus',()=>{for(const k in keys)keys[k]=false});
 addEventListener('keydown',ev=>{if(playing&&ev.key==='/'&&document.activeElement!==$('chatin')){ev.preventDefault();chatOpen=true;$('tbChat').classList.add('on');$('chat').style.display='block';$('chatin').focus()}});
 const drawUi=()=>{requestAnimationFrame(drawUi);$('tb').style.display=playing?'flex':'none';$('chat').style.display=playing&&chatOpen?'block':'none';$('plist').style.display=playing?'block':'none';
   const names=[name,...[...others.values()].map(o=>o.name)],key=JSON.stringify(names);if(key!==listed){listed=key;$('plist').replaceChildren(...names.map(n=>Object.assign(document.createElement('div'),{textContent:n})))}};
 requestAnimationFrame(drawUi);
+
+// ---- sounds and bubble chat ----
+document.head.insertAdjacentHTML('beforeend',`<style>.bubbles{position:fixed;left:0;top:0;z-index:6;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:max-content;max-width:220px}
+.bubbles div{background:#fff;color:#111;border-radius:10px;padding:6px 10px;font-weight:600;font-size:15px;text-align:center;overflow-wrap:anywhere;max-width:220px;box-shadow:0 1px 4px #0006}
+.bubbles div:last-child{position:relative;margin-bottom:8px}.bubbles div:last-child::after{content:'';position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}</style>`);
+const addBubble=(owner,text)=>{if(!owner.bubble){owner.bubble=Object.assign(document.createElement('div'),{className:'bubbles'});document.body.append(owner.bubble)}
+  const b=Object.assign(document.createElement('div'),{textContent:text});owner.bubble.append(b);while(owner.bubble.children.length>3)owner.bubble.firstChild.remove();setTimeout(()=>b.remove(),Math.min(12000,5000+text.length*60))};
+const placeBubble=(el,pos,height)=>{if(!el)return;const v=pos.clone();v.y+=height;v.project(camera);const r=renderer.domElement.getBoundingClientRect();
+  el.style.display=playing&&v.z<1?'':'none';el.style.transform=`translate(${r.left+(v.x+1)/2*r.width}px,${r.top+(1-v.y)/2*r.height}px) translate(-50%,-100%)`};
+const audio=new (window.AudioContext||window.webkitAudioContext)(),buffers={};
+for(const [key,file] of Object.entries({run:'action_footsteps_plastic',jump:'action_jump',land:'action_jump_land',fall:'action_falling'}))
+  fetch(file+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(d=>audio.decodeAudioData(d)).then(b=>buffers[key]=b).catch(e=>console.warn('sound missing',file,e));
+for(const t of ['pointerdown','keydown','touchend'])addEventListener(t,()=>{if(audio.state!=='running')audio.resume()},true);
+const play=(key,volume,loop)=>{if(!buffers[key]||audio.state!=='running')return null;const src=audio.createBufferSource(),gain=audio.createGain();src.buffer=buffers[key];src.loop=!!loop;gain.gain.value=volume;src.connect(gain).connect(audio.destination);src.start();return {src,gain}};
+const stop=(st,key)=>{st[key]?.src.stop();st[key]=null};
+// st remembers one character's sounds; anim is its current animation name
+function sounds(st,anim,moving,volume,t){
+  const stepping=anim==='WalkAnim'||anim==='RunAnim'||(anim==='Climb'&&moving),air=anim==='Jump'||anim==='Fall';
+  if(stepping){st.run||=play('run',volume,true);if(st.run){st.run.gain.gain.value=volume;st.run.src.playbackRate.value=anim==='RunAnim'?1:.75}}else stop(st,'run');
+  if(anim==='Jump'&&st.last!=='Jump')play('jump',volume);
+  if(air){st.airAt||=t;if(anim==='Fall'){st.fallAt||=t;if(t-st.fallAt>600)st.fall||=play('fall',volume,true)}}
+  else{if(st.airAt&&anim!=='Climb'&&t-st.airAt>200)play('land',volume);st.airAt=st.fallAt=0;stop(st,'fall')}
+  st.last=anim}
+const mine={},myState={bubble:null};
+const effects=t=>{requestAnimationFrame(effects);const master=cfg.volume/10;
+  if(playing&&mover){const anim=Object.keys(actions).find(k=>actions[k]===currentAction);sounds(mine,anim,Math.abs(mover.v[1])>1,master,t);placeBubble(myState.bubble,character.position,6)}
+  else{stop(mine,'run');stop(mine,'fall');if(myState.bubble)myState.bubble.style.display='none'}
+  for(const o of others.values()){const moving=Math.abs(o.target.y-o.body.position.y)>.05;sounds(o.snd,o.now,moving,master*Math.max(0,1-camera.position.distanceTo(o.body.position)/80),t);placeBubble(o.bubble,o.body.position,6.8)}};
+requestAnimationFrame(effects);
 if(!playId){
   addButton('Home',()=>{if(confirm('Leave the editor? Unpublished changes are lost.'))location.href='./'});
   const pub=addButton('Publish',async()=>{const title=(prompt('Game name',pub.dataset.title||'My Game')||'').trim().slice(0,50);if(!title)return;pub.disabled=true;
@@ -639,19 +668,19 @@ if(!playId){
   document.head.insertAdjacentHTML('beforeend','<style>.top,.left,.right,.bottom,.hint,.mobiletools{display:none!important}.main{grid-template-columns:1fr!important}.nametag{position:fixed;left:0;top:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000;font-weight:bold;z-index:5}</style>');
   const who=text=>say(null,text);
   let room=null,last='',sentAt=0,seen=false;
-  const drop=id=>{const o=others.get(id);if(!o)return;scene.remove(o.body);o.tag.remove();others.delete(id)};
+  const drop=id=>{const o=others.get(id);if(!o)return;scene.remove(o.body);o.tag.remove();o.bubble?.remove();stop(o.snd,'run');stop(o.snd,'fall');others.delete(id)};
   const onState=s=>{if(!modelReady||!s||s.id===me||!Array.isArray(s.p))return;let o=others.get(s.id);
     if(!o){if(others.size>=15)return;const body=cloneSkinned(character);body.visible=true;scene.add(body);const mix=new THREE.AnimationMixer(body);
       const tag=Object.assign(document.createElement('div'),{className:'nametag',textContent:String(s.n).slice(0,20)});document.body.append(tag);
-      o={name:String(s.n).slice(0,20),msg:s.m?.[0],body,mix,tag,acts:{},now:null,target:new THREE.Vector3(...vec(s.p,0)),yaw:0};body.position.copy(o.target);others.set(s.id,o)}
-    if(Array.isArray(s.m)&&s.m[0]!==o.msg){o.msg=s.m[0];say(o.name,String(s.m[1]).slice(0,120))}
+      o={name:String(s.n).slice(0,20),msg:s.m?.[0],body,mix,tag,acts:{},now:null,target:new THREE.Vector3(...vec(s.p,0)),yaw:num(s.y),heading:num(s.y),snd:{},bubble:null};body.position.copy(o.target);others.set(s.id,o)}
+    if(Array.isArray(s.m)&&s.m[0]!==o.msg){o.msg=s.m[0];const text=String(s.m[1]).slice(0,120);say(o.name,text);addBubble(o,text)}
     o.target.set(...vec(s.p,0));o.yaw=num(s.y);o.at=performance.now();
     if(o.now!==s.a&&actions[s.a]){const next=o.acts[s.a]||=o.mix.clipAction(actions[s.a].getClip());if(s.a==='Jump'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true}o.acts[o.now]?.fadeOut(.15);next.reset().fadeIn(.15).play();o.now=s.a}};
   let before=performance.now();
   const tick=t=>{requestAnimationFrame(tick);const dt=Math.min((t-before)/1000,.1);before=t;
     if(seen&&!playing){location.href='./';return}
     for(const [id,o] of others){if(t-o.at>6000){drop(id);continue}
-      o.body.position.lerp(o.target,1-Math.exp(-14*dt));const turn=Math.atan2(Math.sin(o.yaw-o.body.rotation.y),Math.cos(o.yaw-o.body.rotation.y));o.body.rotation.y+=turn*Math.min(1,dt*14);o.mix.update(dt);
+      o.body.position.lerp(o.target,1-Math.exp(-14*dt));o.heading+=Math.atan2(Math.sin(o.yaw-o.heading),Math.cos(o.yaw-o.heading))*Math.min(1,dt*14);o.body.rotation.set(0,o.heading,0);o.mix.update(dt);
       const v=o.body.position.clone();v.y+=6;v.project(camera);const r=renderer.domElement.getBoundingClientRect();
       o.tag.style.display=v.z<1?'':'none';o.tag.style.transform=`translate(${r.left+(v.x+1)/2*r.width}px,${r.top+(1-v.y)/2*r.height}px) translate(-50%,-100%)`}};
   requestAnimationFrame(tick);
