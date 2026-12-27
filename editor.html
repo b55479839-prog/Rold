@@ -157,7 +157,7 @@ function updateCharacterAnimation(){if(!mixer||!modelReady||!mover)return;if(!id
 const TUNE={
   maxRungHeight:3, // tallest part that counts as a rung, in studs
   maxGap:2.2, // largest vertical gap between rungs, in studs
-  hipHeight:0,coyote:.35,walk:16,jump:50,gravity:196.2,maxFall:250,stepUp:2.5,stepSmoothing:16,climb:11.2,topPop:25,kickOff:20,
+  hipHeight:0,coyote:1/60,walk:16,jump:50,gravity:196.2,maxFall:250,stepUp:2.5,stepSmoothing:16,climb:11.2,topPop:25,kickOff:20,
   // Values below are configured approximations, not original engine constants
   mass:14,groundKp:120,groundAccel:500,airKp:120,airAccel:143,climbApproach:170,maxSlopeDeg:45,
   jumpKp:200,jumpTime:.05,
@@ -205,7 +205,7 @@ class AutoRotateController{
 }
 class Mover{
   constructor(boxes,spawn){this.boxes=boxes;this.p=[...spawn];this.v=[0,0,0];this.yaw=Math.PI;this.turner=new AutoRotateController();this.climbing=false;this.noClimb=0;this.grounded=false;this.wantJump=false}
-  jump(){if(this.grounded||this.climbing||this.hop>0||this.coyote>0||this.onClimb>0)this.wantJump=true}
+  jump(){if(this.grounded||this.climbing||this.hop>0||this.coyote>0||this.nearFloor||this.onClimb>0)this.wantJump=true}
   seamTop(){ // wallhop: the legs clip the top edge of a part
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw),axes=[[c,0,-s],[0,1,0],[s,0,c]],half=[1,1,.75];
     const near=this.boxes.filter(b=>!b.climb&&overlap([this.p[0],this.p[1]+1,this.p[2]],half,b,axes));
@@ -371,6 +371,9 @@ class Mover{
     }
   }
   covered(pt,self){return this.boxes.some(o=>o!==self&&[0,1,2].every(i=>Math.abs(dot([pt[0]-o.c[0],pt[1]-o.c[1],pt[2]-o.c[2]],o.axes[i]))<=o.h[i]+.06))}
+  // like the floor script: once grounded, a floor up to 1.8 studs below the feet still lets you jump
+  floorWithin(depth){const c=Math.cos(this.yaw),s=Math.sin(this.yaw),spots=[[0,0],[0,.4],[0,-.4],[0,.8],[0,-.8],[.8,.4],[.8,-.4],[-.8,.4],[-.8,-.4]];
+    return spots.some(([x,z])=>{for(let d=0;d<=depth;d+=.15)if(this.covered([this.p[0]+c*x+s*z,this.p[1]-d,this.p[2]+c*z-s*x],null))return true;return false})}
   ledgeHeight(box){return box.c[1]+box.h.reduce((s,h,i)=>s+h*Math.abs(box.axes[i][1]),0)-this.p[1]}
   // R6-style floor: rays from the bottom of the torso down the leg length plus HipHeight
   support(wasGrounded){
@@ -397,7 +400,7 @@ class Mover{
       if(hit)held++;
     }
     if(floor>-Infinity){
-      this.coyote=TUNE.coyote*Math.min(1,held/45*2)**2; // full time from half support, less nearer the edge
+      this.coyote=TUNE.coyote; // same time anywhere on a ledge
       this.p[1]=floor+hip;this.v[1]=0;this.grounded=true;
       const normal=best.axes.map(a=>a[1]<0?[-a[0],-a[1],-a[2]]:a).reduce((m,a)=>a[1]>m[1]?a:m);
       this.floor={part:best,position:[this.p[0],floor,this.p[2]],normal,velocity:[0,0,0]}}
@@ -434,7 +437,9 @@ class Mover{
     this.wallhop(dt);
     this.climbStep(dt,dirX,dirZ,wasGrounded);
     if(!wasGrounded)this.coyote=Math.max(0,(this.coyote||0)-dt);
-    if(this.wantJump&&(wasGrounded||this.hop>0||this.coyote>0)){if(this.hop>0){if(this.flickTop!=null){this.p[1]=Math.max(this.p[1],this.flickTop);this.soft=.35;this.flickTop=null}}this.jumpTime=TUNE.jumpTime;jumped=true;this.jumped=true;this.standJump=wasGrounded&&Math.hypot(this.v[0],this.v[2])<2&&!(this.hop>0);this.hop=0;this.coyote=0}
+    if(wasGrounded)this.canDrop=true;if(this.climbing)this.canDrop=false;
+    this.nearFloor=!wasGrounded&&!!this.canDrop&&this.floorWithin(1.8);
+    if(this.wantJump&&(wasGrounded||this.hop>0||this.coyote>0||this.nearFloor)){this.canDrop=this.nearFloor=false;if(this.hop>0){if(this.flickTop!=null){this.p[1]=Math.max(this.p[1],this.flickTop);this.soft=.35;this.flickTop=null}}this.jumpTime=TUNE.jumpTime;jumped=true;this.jumped=true;this.standJump=wasGrounded&&Math.hypot(this.v[0],this.v[2])<2&&!(this.hop>0);this.hop=0;this.coyote=0}
     this.wantJump=false;
     if(this.jumpTime>0){this.jumpTime-=dt;this.v[1]+=(TUNE.jumpKp*(TUNE.jump-this.v[1])+TUNE.gravity)*dt;if(TUNE.jump-this.v[1]<.5)this.jumpTime=0} // stop once up to speed, so height is unchanged
     this.v[1]=Math.max(-TUNE.maxFall,this.v[1]-TUNE.gravity*dt);
