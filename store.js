@@ -102,3 +102,12 @@ export async function comment(game, body) {
   await userId();
   ok(await (await client()).from('comments').insert({ game, body, author: username() }));
 }
+export async function people(q = null) {
+  if (!online) return [];
+  await userId();
+  return ok(await (await client()).rpc('people', { p_q: q }));
+}
+export async function friend(target, action) {
+  await userId();
+  ok(await (await client()).rpc('friend', { p_target: target, p_action: action }));
+}

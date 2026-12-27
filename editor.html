@@ -150,7 +150,7 @@ const TUNE={
   maxGap:2.2, // largest vertical gap between rungs, in studs
   hipHeight:0,coyote:.35,walk:16,jump:50,gravity:196.2,maxFall:250,stepUp:2.5,stepSmoothing:16,climb:11.2,topPop:25,kickOff:20,
   // Values below are configured approximations, not original engine constants
-  mass:14,groundKp:20,groundAccel:80,airKp:10,airAccel:25,climbApproach:170,maxSlopeDeg:45,
+  mass:14,groundKp:37,groundAccel:148,airKp:10,airAccel:25,climbApproach:170,maxSlopeDeg:45,
   jumpKp:200,jumpTime:.05,
   turnGain:8,airTurnGain:6,turnDamping:24,turnTorque:100,turnMaxSpeed:30,turnInertia:1.5,
   balanceP:2250,balanceD:50,airBalanceP:900,airBalanceD:40,balanceTorque:600};
@@ -210,7 +210,9 @@ class Mover{
     let signedTurn=Math.atan2(Math.sin(this.yaw-(this.lastYaw??this.yaw)),Math.cos(this.yaw-(this.lastYaw??this.yaw)));this.lastYaw=this.yaw;this.lastTurn=signedTurn;
     this.flick=(this.flick||0)*Math.exp(-dt*12)+Math.abs(signedTurn);
     this.hop=Math.max(0,(this.hop||0)-dt);this.soft=Math.max(0,(this.soft||0)-dt);
-    if(this.grounded){this.hop=this.soft=this.onClimb=0;this.hopTop=null;return}
+    if(this.grounded){ // flicking works on the ground too, in shift lock or first person so plain turning never triggers it
+      if(this.hop<=0)this.hopTop=null;
+      if(this.lockYaw==null)return}
     // Truss flick: jump while making a quick ~45 degree camera turn in shift lock / first person.
     // Keep this separate from ordinary-part seam detection below.
     this.onClimb=this.trussClimbing?.25:Math.max(0,(this.onClimb||0)-dt);
@@ -479,7 +481,7 @@ transform.addEventListener('mouseDown',pushUndo);
 transform.addEventListener('mouseUp',()=>{const p=transform.object;if(!p||transform.getMode()!=='scale')return;const d=sizeOf(p).map((v,i)=>Math.max(.2,snapValue(v*Math.abs(p.scale.getComponent(i)),.25)));p.geometry.dispose();p.geometry=fitGeometry(p,d);p.scale.set(1,1,1);refreshProps()});
 for(const id of ['add','duplicate','delete','ground','load','xminus','xplus','yminus','yplus','zminus','zplus']){const run=$(id).onclick;$(id).onclick=e=>{if(!playing)run.call($(id),e)}}
 // ---- In-game menu ----
-const cfg={shadows:(()=>{try{return localStorage.getItem('rold-shadows')!=='off'}catch{return true}})(),lockSwitch:true,sens:2,volume:2,graphics:'Manual',quality:21,stats:false,profiler:false,inverted:false,fps:60};
+const cfg={auto:(()=>{try{return localStorage.getItem('rold-auto')==='on'}catch{return false}})(),shadows:(()=>{try{return localStorage.getItem('rold-shadows')!=='off'}catch{return true}})(),lockSwitch:true,sens:2,volume:2,graphics:'Manual',quality:21,stats:false,profiler:false,inverted:false,fps:60};
 let menuOpen=false,menuTab='Settings';
 document.head.insertAdjacentHTML('beforeend',`<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"><style>
 #gm{position:fixed;inset:0;z-index:500;background:rgba(30,40,45,.72);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s;font-family:'Source Sans 3','Source Sans Pro',Arial,sans-serif;color:#fff}
@@ -516,10 +518,10 @@ const bar=(k,n,v,plus=true)=>`<div><button class="c" data-a="${k}-">−</button>
 const onOff=b=>b?'On':'Off';
 function drawMenu(keepScroll){const body=$('gmbody'),top=body.scrollTop;gm.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===menuTab));
   const row=(n,c)=>`<div class="gr"><span>${n}</span>${c}</div>`;
-  body.innerHTML=menuTab==='Settings'?[row('Shift Lock Switch',arrows('lock',onOff(cfg.lockSwitch))),row('Camera Mode',arrows('cam',view.dist<=1.5?'First Person':'Classic')),row('Movement Mode',arrows('none',matchMedia('(pointer:fine)').matches?'Default (Keyboard)':'Default (Thumbstick)')),row('Experience Language','<div class="gdrop"><span>English (Original)</span><span>▾</span></div>'),row('Camera Sensitivity',bar('sens',10,cfg.sens)+`<small style="border:1px solid #888;padding:1px 4px;background:#222">${(cfg.sens*.5).toFixed(2)}</small>`),row('Volume',bar('vol',10,cfg.volume)),row('Fullscreen',arrows('full',onOff(isFull()))),row('Graphics Mode',arrows('gfx',cfg.graphics)),row('Graphics Quality',bar('q',21,cfg.quality,false)),row('Performance Stats',arrows('stats',onOff(cfg.stats))),row('Micro Profiler',arrows('prof',onOff(cfg.profiler))),row('Camera Inverted',arrows('inv',onOff(cfg.inverted))),row('Shadows',arrows('shadow',onOff(cfg.shadows)))].join('')
-   :menuTab==='People'||menuTab==='Home'?'<div class="gcard">✉ Invite friends to join</div><div class="gcard">♟ <div>Player<br><small style="color:#baa">@player</small></div></div>'
+  body.innerHTML=menuTab==='Settings'?[row('Shift Lock Switch',arrows('lock',onOff(cfg.lockSwitch))),row('Camera Mode',arrows('cam',view.dist<=1.5?'First Person':'Classic')),row('Movement Mode',arrows('none',matchMedia('(pointer:fine)').matches?'Default (Keyboard)':'Default (Thumbstick)')),row('Experience Language','<div class="gdrop"><span>English (Original)</span><span>▾</span></div>'),row('Camera Sensitivity',bar('sens',10,cfg.sens)+`<small style="border:1px solid #888;padding:1px 4px;background:#222">${(cfg.sens*.5).toFixed(2)}</small>`),row('Volume',bar('vol',10,cfg.volume)),row('Fullscreen',arrows('full',onOff(isFull()))),row('Graphics Mode',arrows('gfx',cfg.graphics)),row('Graphics Quality',bar('q',21,cfg.quality,false)),row('Performance Stats',arrows('stats',onOff(cfg.stats))),row('Micro Profiler',arrows('prof',onOff(cfg.profiler))),row('Camera Inverted',arrows('inv',onOff(cfg.inverted))),row('Shadows',arrows('shadow',onOff(cfg.shadows))),row('Auto Low Quality',arrows('auto',onOff(cfg.auto)))].join('')
+   :menuTab==='People'||menuTab==='Home'?'<div id="roster"></div>'
    :`<div class="gcard">${{Report:'There are no other players to report.',Help:'Move: thumbstick or WASD. Jump: button or Space.',Record:'Use your device’s screen recording.'}[menuTab]}</div>`;
-  body.scrollTop=keepScroll?top:0;body.style.animation=keepScroll?'none':''}
+  body.scrollTop=keepScroll?top:0;body.style.animation=keepScroll?'none':'';fillRoster()}
 function setMenu(open){menuOpen=open&&playing;gm.classList.toggle('open',menuOpen);
   if(menuOpen){gm.style.setProperty('--k',Math.min(1.5,innerWidth/412,innerHeight/380));document.exitPointerLock?.();touches.clear();resetStick();drawMenu()}}
 openButton.onclick=()=>setMenu(true);
@@ -541,11 +543,12 @@ gm.onclick=e=>{const t=e.target.closest('button');if(!t)return;
   if(a==='gfx'){cfg.graphics=cfg.graphics==='Manual'?'Automatic':'Manual';if(cfg.graphics==='Automatic')cfg.quality=21}
   if(a==='full')setFull(!isFull());
   if(a==='shadow'){cfg.shadows=!cfg.shadows;try{localStorage.setItem('rold-shadows',cfg.shadows?'on':'off')}catch{}}
+  if(a==='auto'){cfg.auto=!cfg.auto;try{localStorage.setItem('rold-auto',cfg.auto?'on':'off')}catch{}}
   if(a==='stats')cfg.stats=!cfg.stats;if(a==='prof')cfg.profiler=!cfg.profiler;if(a==='inv')cfg.inverted=!cfg.inverted;
   drawMenu(true)};
 // tapping a quality block sets it
 gm.addEventListener('click',e=>{if(e.target.tagName!=='I')return;const q=e.target.parentElement;if(q.querySelectorAll('i').length===21){cfg.quality=[...q.querySelectorAll('i')].indexOf(e.target)+1;drawMenu(true)}});
-let lastQuality=21;
+let lastQuality=21,fillRoster=()=>{};
 function menuTick(dt){if(!playing&&menuOpen)setMenu(false);openButton.style.display=playing?'':'none';$('hint').style.visibility=playing?'hidden':'';
   if(menuOpen){for(const k in keys)keys[k]=false;move.x=move.z=0}
   if(cfg.quality!==lastQuality){lastQuality=cfg.quality;renderer.setPixelRatio(Math.min(devicePixelRatio,2)*(.35+.65*cfg.quality/21))}
@@ -717,6 +720,26 @@ const reticle=Object.assign(document.createElement('img'),{src:'data:image/png;b
 let painted=false;
 const look=()=>{requestAnimationFrame(look);reticle.style.display=playing&&shiftLock&&!menuOpen?'block':'none';if(!painted&&modelReady){painted=true;avatar.applyColors(THREE,character,myColors)}};
 requestAnimationFrame(look);
+
+// ---- menu player list, friends, auto low quality ----
+fillRoster=()=>{const box=$('roster');if(!box)return;
+  const rows=[{name,uid,you:true},...[...others.values()]].map(p=>{const row=Object.assign(document.createElement('div'),{className:'gcard'});row.append(p.name+(p.you?' (you)':''));if(isBuilder(p.uid))row.append(badge());
+    if(!p.you&&p.uid){const b=Object.assign(document.createElement('button'),{textContent:'Add friend'});b.style.marginLeft='auto';b.onclick=async ev=>{ev.stopPropagation();try{await store.friend(p.uid,'add');b.textContent='Sent';b.disabled=true}catch(err){toast(err.message)}};row.append(b)}return row});
+  box.replaceChildren(...rows)};
+let roster=0;setInterval(()=>{if(menuOpen&&others.size!==roster){roster=others.size;fillRoster()}},1000);
+// level 0 is full quality; 1 and 2 lower resolution, textures and shadows while FPS stays under 30
+let level=0,slow=0,fast=0,applied='';const full=new Map();
+function shrink(tex,factor){const img=full.get(tex)||tex.image;if(!img?.width)return;full.set(tex,img);let out=img;
+  if(factor<1){out=document.createElement('canvas');out.width=Math.max(1,img.width*factor|0);out.height=Math.max(1,img.height*factor|0);out.getContext('2d').drawImage(img,0,0,out.width,out.height)}
+  tex.dispose();tex.image=out;tex.needsUpdate=true}
+setInterval(()=>{
+  if(!cfg.auto||!playing){level=slow=fast=0}
+  else if(!document.hidden){slow=cfg.fps<30?slow+1:0;fast=cfg.fps>50?fast+1:0;
+    if(slow>=3&&level<2){level++;slow=0}if(fast>=15&&level>0){level--;fast=0}}
+  const key=level+':'+cfg.quality;if(key===applied||(!applied&&!level))return;applied=key;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)*(.35+.65*cfg.quality/21)*[1,.75,.55][level]);
+  for(const tex of [studMap,baseMap])shrink(tex,[1,.5,.25][level]);
+  sun.shadow.mapSize.setScalar([2048,1024,512][level]);sun.shadow.map?.dispose();sun.shadow.map=null},1000);
 if(!playId){
   addButton('Home',()=>{if(confirm('Leave the editor? Unpublished changes are lost.'))location.href='./'});
   const pub=addButton('Publish',async()=>{const title=(prompt('Game name',pub.dataset.title||'My Game')||'').trim().slice(0,50);if(!title)return;pub.disabled=true;
