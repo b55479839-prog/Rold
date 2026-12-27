@@ -39,7 +39,7 @@ setNav(innerWidth>600);$('nav').onclick=()=>setNav(wrap.classList.contains('clos
   const colors=avatar.loadColors(),canvas=$('view'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(200,250,false);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,200/250,.1,100);camera.position.set(0,3.2,11);camera.lookAt(0,2.6,0);
   const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(3,6,8);scene.add(new THREE.HemisphereLight(0xffffff,0x69717a,2),sun);
-  const gltf=await new GLTFLoader().loadAsync('avatar.glb'),model=gltf.scene;
+  const gltf=await new GLTFLoader().loadAsync('avatar.glb'),model=gltf.scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
   let box=new THREE.Box3().setFromObject(model);model.scale.setScalar(5/(box.max.y-box.min.y));model.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(model);model.position.y=-box.min.y;
   const holder=new THREE.Group();holder.add(model);scene.add(holder);avatar.applyColors(THREE,model,colors);
   const mixer=new THREE.AnimationMixer(model),idle=gltf.animations.find(c=>c.name.split('|').pop()==='Idle');if(idle)mixer.clipAction(idle).play();
