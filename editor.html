@@ -232,7 +232,7 @@ class Mover{
   reach(){return !this.climbing&&Math.hypot(this.v[0],this.v[2])>8?.25:.5} // gap from body to surface: .25 when walking in, .5 when slow or already on
   torsoProbe(){
     const sin=Math.sin(this.yaw),cos=Math.cos(this.yaw),gap=this.reach(),axes=[[cos,0,-sin],[0,1,0],[sin,0,cos]];
-    return {centre:[this.p[0]+sin*gap,this.p[1]+2.75,this.p[2]+cos*gap],half:[.5,.75,.3],axes};
+    return {centre:[this.p[0]+sin*gap,this.p[1]+2,this.p[2]+cos*gap],half:[.5,1.5,.3],axes};
   }
   touchingRungs(){
     const {centre,half,axes}=this.torsoProbe();
