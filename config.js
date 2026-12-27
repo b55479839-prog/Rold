@@ -1,2 +1,1 @@
-// Paste your Supabase values here (Project Settings > API). Leave empty to test on one device only.
-window.ROLD_CONFIG = { url: '', key: '' };
+window.ROLD_CONFIG = { url: 'https://llvxmkclvfyzumivjncs.supabase.co', key: 'sb_publishable_HG2AH_7juJTzvRDNbvpjKw_UnbQVHSV' };
