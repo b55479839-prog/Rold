@@ -647,7 +647,7 @@ const stop=(st,key)=>{st[key]?.src.stop();st[key]=null};
 // st remembers one character's sounds; anim is its current animation name
 function sounds(st,anim,moving,volume,t){
   const stepping=anim==='WalkAnim'||anim==='RunAnim'||(anim==='Climb'&&moving),air=anim==='Jump'||anim==='Fall';
-  if(stepping){st.run||=play('run',volume,true);if(st.run){st.run.gain.gain.value=volume;st.run.src.playbackRate.value=anim==='RunAnim'?1:.75}}else stop(st,'run');
+  if(stepping){st.run||=play('run',volume,true);if(st.run){st.run.gain.gain.value=volume;st.run.src.playbackRate.value=anim==='Climb'?1:1.85}}else stop(st,'run');
   if(anim==='Jump'&&st.last!=='Jump')play('jump',volume);
   if(air){st.airAt||=t;if(anim==='Fall'){st.fallAt||=t;if(t-st.fallAt>600)st.fall||=play('fall',volume,true)}}
   else{if(st.airAt&&anim!=='Climb'&&t-st.airAt>200)play('land',volume);st.airAt=st.fallAt=0;stop(st,'fall')}
