@@ -128,3 +128,13 @@ export async function gamesBy(owner) {
   if (!online) return [];
   return ok(await (await client()).from('games').select('id,title').eq('owner', owner));
 }
+export async function saveAvatar(colors) {
+  if (!online) return;
+  const uid = await userId();
+  ok(await (await client()).from('avatars').upsert({ uid, colors }));
+}
+export async function avatars(ids) {
+  if (!online || !ids.length) return {};
+  const rows = ok(await (await client()).from('avatars').select('uid,colors').in('uid', ids));
+  return Object.fromEntries(rows.map(r => [r.uid, r.colors]));
+}

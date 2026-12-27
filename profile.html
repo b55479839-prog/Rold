@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD profile</title>
 <style>body{margin:0;background:#e3e3e3;font:16px Arial,sans-serif;color:#222}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700}main{max-width:600px;margin:auto;padding:14px;overflow-wrap:anywhere}p{background:#fff;padding:8px;border-radius:6px}input,button{font:inherit;padding:8px}input{width:65%}</style></head><body>
-<header><a href="./">ROLD</a></header><main><h1 id="name">Messages</h1><button id="add" hidden>Add friend</button><div id="games"></div><div id="list"></div><form id="form" hidden><input id="body" maxlength="300" placeholder="Message" required> <button>Send</button></form><p id="note" hidden></p></main>
-<script src="config.js"></script><script type="module">
+<header><a href="./">ROLD</a></header><main><h1 id="name">Messages</h1><canvas id="view" width="200" height="250" style="display:block;background:#fff;border-radius:6px" hidden></canvas><button id="add" hidden>Add friend</button><div id="games"></div><div id="list"></div><form id="form" hidden><input id="body" maxlength="300" placeholder="Message" required> <button>Send</button></form><p id="note" hidden></p></main>
+<script src="config.js"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
 import * as store from './store.js';
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),uid=q.get('uid'),name=q.get('name')||'Player';
 const link=(text,href)=>{const p=document.createElement('p'),a=document.createElement('a');a.textContent=text;a.href=href;p.append(a);return p};
@@ -9,6 +10,17 @@ const fail=e=>{$('note').hidden=false;$('note').textContent=e.message};
 async function draw(){const me=await store.myId(),all=await store.messages();
  if(uid){$('list').replaceChildren(...all.filter(m=>(m.sender===uid&&m.recipient===me)||(m.sender===me&&m.recipient===uid)).reverse().map(m=>{const p=document.createElement('p');p.textContent=(m.sender===me?'You: ':name+': ')+m.body;return p}));return}
  const seen=new Set();$('list').replaceChildren(...all.filter(m=>m.recipient===me&&!seen.has(m.sender)&&seen.add(m.sender)).map(m=>link(m.sender_name+': '+m.body,'profile.html?uid='+m.sender+'&name='+encodeURIComponent(m.sender_name))))}
+async function preview(){
+ const [THREE,{GLTFLoader},avatar]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),import('./avatar.js')]);
+ const colors=(await store.avatars([uid]).catch(()=>({})))[uid],canvas=$('view');canvas.hidden=false;
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,.8,.1,100);camera.position.set(0,3.2,11);camera.lookAt(0,2.6,0);
+ const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(3,6,8);scene.add(new THREE.HemisphereLight(0xffffff,0x69717a,2),sun);
+ const model=(await new GLTFLoader().loadAsync('avatar.glb')).scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+ let box=new THREE.Box3().setFromObject(model);model.scale.setScalar(5/(box.max.y-box.min.y));model.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(model);model.position.y=-box.min.y;
+ const holder=new THREE.Group();holder.add(model);scene.add(holder);avatar.applyColors(THREE,model,colors);
+ renderer.setAnimationLoop(t=>{holder.rotation.y=t/1500;renderer.render(scene,camera)});
+}
+if(uid)preview().catch(e=>console.warn(e));
 try{if(!store.online)throw Error('Messages need the online setup in config.js.');
  if(uid){$('name').textContent=name+' #'+uid.slice(0,4);if(uid!==await store.myId()){$('form').hidden=$('add').hidden=false}
   $('games').replaceChildren(...(await store.gamesBy(uid)).map(g=>link(g.title,'game.html?id='+g.id)))}

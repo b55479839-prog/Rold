@@ -6,6 +6,7 @@ export const cleanColors = list => PARTS.map((p, i) => valid(list?.[i]) ? list[i
 export function loadColors() { try { return cleanColors(JSON.parse(localStorage.getItem('rold-colors'))); } catch { return cleanColors(); } }
 export const saveColors = c => localStorage.setItem('rold-colors', JSON.stringify(c));
 let face = null;
+const painted = new WeakSet(); // not userData: clones copy that and would share one set of colours
 // keep only the dark face pixels of the original texture, white elsewhere, so limb colours tint it
 function faceTexture(THREE, map) {
   if (face) return face;
@@ -20,11 +21,11 @@ function faceTexture(THREE, map) {
 export function applyColors(THREE, root, colors) {
   root.traverse(mesh => {
     if (!mesh.isSkinnedMesh) return;
-    if (!mesh.userData.painted) {
-      mesh.userData.source = mesh.userData.source || mesh.material.map;
+    if (!painted.has(mesh)) {
+      const source = mesh.material.map;
       mesh.geometry = mesh.geometry.clone(); mesh.material = mesh.material.clone();
-      mesh.material.map = faceTexture(THREE, mesh.userData.source); mesh.material.vertexColors = true; mesh.material.needsUpdate = true;
-      mesh.userData.painted = true;
+      mesh.material.map = faceTexture(THREE, source); mesh.material.vertexColors = true; mesh.material.needsUpdate = true;
+      painted.add(mesh);
     }
     const geo = mesh.geometry, joint = geo.attributes.skinIndex, weight = geo.attributes.skinWeight;
     const part = mesh.skeleton.bones.map(b => Math.max(0, NAMES.findIndex(r => r.test(b.name))));
@@ -37,4 +38,10 @@ export function applyColors(THREE, root, colors) {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
   });
+}
+// small front view in the player's colours, for lists
+export function avatarSVG(colors) {
+  const [h, t, la, ra, ll, rl] = cleanColors(colors).map(c => '#' + c.toString(16).padStart(6, '0'));
+  const r = (x, y, w, ht, f) => `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="${f}" stroke="#0004" stroke-width=".5"/>`;
+  return `<svg viewBox="0 0 40 46" width="36" height="42" aria-hidden="true">${r(14,2,12,11,h)}<path d="M17 6v2M23 6v2M17 10q3 2 6 0" stroke="#111" fill="none"/>${r(10,13,20,17,t)}${r(1,13,9,17,ra)}${r(30,13,9,17,la)}${r(10,30,10,15,rl)}${r(20,30,10,15,ll)}</svg>`;
 }

@@ -27,7 +27,9 @@ main{flex:1;padding:20px 28px;min-width:0}h1,h2{font-weight:400}
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import {online,username,listGames,people,friend,beat,ratings} from './store.js';
+import {online,username,listGames,people,friend,beat,ratings,saveAvatar,avatars} from './store.js';
+import {avatarSVG,loadColors} from './avatar.js';
+saveAvatar(loadColors()).catch(e=>console.warn(e));
 const $=id=>document.getElementById(id),el=(tag,cls,text)=>Object.assign(document.createElement(tag),{className:cls||'',textContent:text||''});
 let games=[],votes=[];
 $('me').textContent=username();
@@ -44,7 +46,7 @@ setNav(innerWidth>600);$('nav').onclick=()=>setNav(wrap.classList.contains('clos
   const holder=new THREE.Group();holder.add(model);scene.add(holder);avatar.applyColors(THREE,model,colors);
   const mixer=new THREE.AnimationMixer(model),idle=gltf.animations.find(c=>c.name.split('|').pop()==='Idle');if(idle)mixer.clipAction(idle).play();
   avatar.PARTS.forEach(([,label],i)=>{const row=el('label','',label),input=el('input');input.type='color';input.value='#'+colors[i].toString(16).padStart(6,'0');
-    input.oninput=()=>{colors[i]=parseInt(input.value.slice(1),16);avatar.saveColors(colors);avatar.applyColors(THREE,model,colors)};row.append(input);$('colors').append(row)});
+    input.oninput=()=>{colors[i]=parseInt(input.value.slice(1),16);avatar.saveColors(colors);clearTimeout(input.t);input.t=setTimeout(()=>saveAvatar(colors).catch(e=>console.warn(e)),500);avatar.applyColors(THREE,model,colors)};row.append(input);$('colors').append(row)});
   let turn=0,drag=null,before=performance.now();
   canvas.style.touchAction='none';canvas.onpointerdown=e=>{drag=e.clientX;canvas.setPointerCapture(e.pointerId)};canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
   canvas.onpointermove=e=>{if(drag===null)return;turn+=(e.clientX-drag)*.02;drag=e.clientX};
@@ -58,7 +60,7 @@ function draw(){
     const a=el('a','card');a.href='game.html?id='+encodeURIComponent(g.id);
     const t=el('div','thumb',g.title[0].toUpperCase());t.style.background=`hsl(${[...g.title].reduce((h,c)=>h+c.charCodeAt(0)*7,0)%360} 55% 45%)`;
     const by=el('div');by.append(el('small','','by '+g.author));
-    const v=votes.filter(x=>x.game===g.id),n=v.map(x=>x.tier).filter(Boolean),r=el('div');r.append(el('small','',`👍 ${v.filter(x=>x.liked===true).length} 👎 ${v.filter(x=>x.liked===false).length} · Tier ${n.length?(n.reduce((a,b)=>a+b,0)/n.length).toFixed(1):'–'}`));a.append(t,el('div','',g.title),by,r);return a}));
+    const v=votes.filter(x=>x.game===g.id),n=v.map(x=>x.tier).filter(Boolean),r=el('div');const s=el('small');s.innerHTML=`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-hidden="true"><path d="M3 10h4v11H3zM7 11l5-8c2 0 3 1 2 4l-1 3h6c2 0 2 2 1 4l-2 6c-.3.7-1 1-2 1H7"/></svg> ${v.filter(x=>x.liked===true).length} <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-hidden="true"><path d="M3 3h4v11H3zM7 13l5 8c2 0 3-1 2-4l-1-3h6c2 0 2-2 1-4l-2-6c-.3-.7-1-1-2-1H7"/></svg> ${v.filter(x=>x.liked===false).length} · Tier ${n.length?(n.reduce((a,b)=>a+b,0)/n.length).toFixed(1):'–'}`;r.append(s);a.append(t,el('div','',g.title),by,r);return a}));
   if(!list.length)$('games').textContent='No games yet. Open Develop and publish one.';
 }
 let asked=0;
@@ -67,9 +69,10 @@ async function social(){
   $('socialTitle').textContent=q?'People':'Friends';
   try{
     const list=await people(q||null);if(mine!==asked)return;
+    const looks=await avatars(list.map(p=>p.uid)).catch(()=>({}));if(mine!==asked)return;
     $('people').replaceChildren(...list.map(p=>{
       const row=el('div','person'),btn=(text,fn,cls)=>{const b=el('button',cls,text);b.onclick=fn;row.append(b)},act=a=>async()=>{try{await friend(p.uid,a)}catch(e){alert(e.message)}social()};
-      const who=el('a','',p.name+' #'+p.uid.slice(0,4));who.href='profile.html?uid='+p.uid+'&name='+encodeURIComponent(p.name);const b=el('b');b.append(who);row.append(b);
+      const who=el('a','',p.name+' #'+p.uid.slice(0,4));who.href='profile.html?uid='+p.uid+'&name='+encodeURIComponent(p.name);const pic=el('span');pic.innerHTML=avatarSVG(looks[p.uid]);const b=el('b');row.prepend(pic);b.append(who);row.append(b);
       if(p.rel==='friend')row.append(el('small','',p.game?'Playing '+p.title:p.online?'Online':'Offline'));
       if(p.game)btn('Join',()=>location.href='editor.html?play='+encodeURIComponent(p.game),'go');
       if(p.rel==='incoming'){btn('Accept',act('accept'),'go');btn('Decline',act('remove'))}
