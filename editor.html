@@ -293,15 +293,15 @@ class Mover{
     if(this.climbing&&!was)this.grabY=this.p[1];
     if(this.climbing&&this.thin&&this.p[1]>Math.max(this.thin[1]-1.6,this.grabY+.3)){
       const tall=this.thin[1]-this.thin[0]>1.05; // over 1 stud: slip and regrab. 1 stud: just enough hop to get on top
-      this.climbing=false;this.noClimb=.045;this.v[1]=tall?-5:Math.sqrt(2*TUNE.gravity*Math.max(0,this.thin[1]-this.p[1]+.25));
+      this.climbing=false;this.noClimb=.06;this.v[1]=tall?-5:Math.sqrt(2*TUNE.gravity*Math.max(0,this.thin[1]-this.p[1]+.25));
     }
     // hands reached a plain part with nothing climbable there: freefall, then grab again lower down
-    if(this.climbing&&this.deadEnd()){this.climbing=false;this.noClimb=.045;this.v[1]=-5}
-    if(this.climbing&&!this.facingClimb()){this.climbing=false;if(was)this.noClimb=.045} // turned past 45: fall, with no top pop
+    if(this.climbing&&this.deadEnd()){this.climbing=false;this.noClimb=.06;this.v[1]=-5}
+    if(this.climbing&&!this.facingClimb()){this.climbing=false;if(was)this.noClimb=.06} // turned past 45: fall, with no top pop
     if(this.climbing){
-      if(this.wantJump&&this.hop>0){this.climbing=false;this.noClimb=.045} // flicked: jump straight up
-      else if(this.wantJump){this.jumped=true; // hop off backwards
-        this.climbing=false;this.noClimb=.045;this.wantJump=false;
+      if(this.wantJump&&this.hop>0){this.climbing=false;this.noClimb=.06} // flicked: jump straight up
+      else if(this.wantJump){this.jumped=this.kicked=true; // hop off backwards
+        this.climbing=false;this.noClimb=.06;this.wantJump=false;
         const push=this.ledge!=null?8:-TUNE.kickOff; // jump goes up onto a low ledge, off backwards from a ladder
         this.v=[Math.sin(this.yaw)*push,TUNE.jump,Math.cos(this.yaw)*push];
       }else{
@@ -347,7 +347,7 @@ class Mover{
     for(let pass=0;pass<3;pass++)for(const part of this.hulls())for(const box of this.boxes){
       const hit=this.contact(part,box);if(!hit)continue;
       const {n,depth}=hit;
-      if(n[1]>minUp&&depth/n[1]<=TUNE.stepUp){ // floor or walkable slope: lift straight up
+      if(n[1]>minUp&&depth/n[1]<=TUNE.stepUp&&!this.covered([this.p[0],this.top(box)+.05,this.p[2]],box)){ // floor or walkable slope: lift straight up
         this.p[1]+=depth/n[1];if(this.v[1]<0)this.v[1]=0;this.grounded=true;continue;
       }
       if(wasGrounded&&!this.climbing){ // low ledge: step onto it if there is room
@@ -361,11 +361,12 @@ class Mover{
       let push=n,far=depth;
       const flat=Math.hypot(n[0],n[2]);
       if(n[1]>0&&n[1]<=minUp&&flat>.1){push=[n[0]/flat,0,n[2]/flat];far=depth/flat} // too steep: push sideways, never up
-      if(this.soft>0&&Math.abs(push[1])<.5)far*=Math.min(1,dt/this.soft); // soft collision: ease out over 0.25 s
+      if(Math.abs(push[1])<.5)far*=Math.min(1,dt*(this.soft>0?1/this.soft:30)); // soft collision: velocity-like push out
       for(let i=0;i<3;i++)this.p[i]+=push[i]*far;
       const into=dot(this.v,push);if(into<0)for(let i=0;i<3;i++)this.v[i]-=push[i]*into;
     }
   }
+  covered(pt,self){return this.boxes.some(o=>o!==self&&[0,1,2].every(i=>Math.abs(dot([pt[0]-o.c[0],pt[1]-o.c[1],pt[2]-o.c[2]],o.axes[i]))<=o.h[i]+.06))}
   ledgeHeight(box){return box.c[1]+box.h.reduce((s,h,i)=>s+h*Math.abs(box.axes[i][1]),0)-this.p[1]}
   // R6-style floor: rays from the bottom of the torso down the leg length plus HipHeight
   support(wasGrounded){
@@ -387,7 +388,7 @@ class Mover{
           if(enter>near){near=enter;up=Math.abs(a[1])}
           far=Math.min(far,Math.max(t1,t2));
         }
-        if(near>=0&&near<=far&&near<=reach&&start-near<=highest&&up>minUp){if(start-near>floor){floor=start-near;best=b}hit=true}
+        if(near>=0&&near<=far&&near<=reach&&start-near<=highest&&up>minUp&&!this.covered([from[0],start-near+.05,from[2]],b)){if(start-near>floor){floor=start-near;best=b}hit=true}
       }
       if(hit)held++;
     }
@@ -413,7 +414,8 @@ class Mover{
     const input=Math.hypot(dirX,dirZ),scale=input>1?1/input:1;
     if(grounded||this.climbing)this.standJump=false;
     const full=grounded||this.standJump;
-    if(!full&&!this.climbing&&input<.05)return; // in the air with no input, momentum is kept
+    if(grounded||this.climbing)this.kicked=false;
+    if(!full&&!this.climbing&&input<.05&&this.kicked)return; // otherwise letting go in the air stops you
     const [kp,cap]=this.climbing?[1/dt,TUNE.climbApproach]:full?[TUNE.groundKp,TUNE.groundAccel]:[TUNE.airKp,TUNE.airAccel];
     const ax=kp*(dirX*scale*TUNE.walk-this.v[0]),az=kp*(dirZ*scale*TUNE.walk-this.v[2]),a=Math.hypot(ax,az);
     const force=TUNE.mass*Math.min(a,cap),k=a>0?force/TUNE.mass/a*dt:0;
