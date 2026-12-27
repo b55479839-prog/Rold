@@ -73,3 +73,32 @@ export async function joinRoom(game, onState, onLeave) {
     leave: id => ready && ch.send({ type: 'broadcast', event: 'bye', payload: { id } })
   };
 }
+
+const ok = r => { if (r.error) throw r.error; return r.data; };
+export const myId = () => online ? userId() : Promise.resolve(null);
+export async function builders() {
+  if (!online) return [];
+  return ok(await (await client()).from('builders').select('uid')).map(r => r.uid);
+}
+export async function beat(game) {
+  if (!online) return null;
+  await userId();
+  return ok(await (await client()).rpc('beat', { p_name: username(), p_game: game }));
+}
+export async function admin(key, action, target = null, days = null) {
+  return ok(await (await client()).rpc('admin', { p_key: key, p_action: action, p_target: target, p_days: days }));
+}
+export async function profile(game) {
+  const c = await client();
+  const votes = ok(await c.from('votes').select('uid,liked,quality,tier').eq('game', game));
+  const comments = ok(await c.from('comments').select('id,uid,author,body').eq('game', game).order('created_at', { ascending: false }).limit(100));
+  return { votes, comments };
+}
+export async function vote(game, change) {
+  const uid = await userId();
+  ok(await (await client()).from('votes').upsert({ game, uid, ...change }, { onConflict: 'game,uid' }));
+}
+export async function comment(game, body) {
+  await userId();
+  ok(await (await client()).from('comments').insert({ game, body, author: username() }));
+}

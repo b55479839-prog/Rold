@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}body{margin:0;background:#e3e3e3;color:#222;font:16px 'Source Sans 3',Arial,sans-serif}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700;font-size:22px;text-decoration:none}
+main{max-width:640px;margin:0 auto;padding:14px}section{background:#fff;border-radius:6px;padding:12px;margin-bottom:12px;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;padding:8px 12px;border:1px solid #bbb;border-radius:5px;background:#fff;margin:3px}
+button.on,#play{background:#168a43;color:#fff;border-color:#168a43}textarea{width:100%;margin:6px 0}.bd{background:#1877f2;color:#fff;border-radius:4px;padding:0 6px;margin-left:6px;font-size:13px;font-weight:700}</style></head><body><header><a href="./">ROLD</a></header><main>
+<section><h2>Admin</h2><input id="key" type="password" placeholder="Admin key"><button id="go">Open</button><div id="note"></div></section><div id="list"></div></main>
+<script src="config.js"></script><script type="module">
+import * as store from './store.js';
+const $=id=>document.getElementById(id),el=(t,text,cls)=>Object.assign(document.createElement(t),{textContent:text??'',className:cls||''});
+let key='';
+async function run(action='list',target=null,days=null){
+  try{const rows=await store.admin(key,action,target,days);$('note').textContent=rows.length?'':'No players seen yet.';
+    $('list').replaceChildren(...rows.map(p=>{const s=el('section');s.append(el('b',p.name),el('span',(p.online?' · online':' · offline')+(p.banned?' · banned '+(p.until?'until '+new Date(p.until).toLocaleString():'forever'):'')));if(p.builder)s.append(el('span','buider','bd'));s.append(el('br'));
+      const btn=(t,f)=>{const b=el('button',t);b.onclick=f;s.append(b)};
+      btn('Kick',()=>run('kick',p.uid));
+      btn('Ban',()=>{const d=prompt('Ban for how many days? 0 = forever','1');if(d===null||!/^[0-9]{1,4}$/.test(d.trim()))return;run('ban',p.uid,+d)});
+      if(p.banned)btn('Unban',()=>run('unban',p.uid));
+      btn(p.builder?'Remove buider':'Give buider',()=>run(p.builder?'unbuilder':'builder',p.uid));return s}))}
+  catch(e){$('note').textContent=e.message;$('list').replaceChildren()}}
+$('go').onclick=()=>{key=$('key').value.trim();run()};
+setInterval(()=>{if(key&&$('list').children.length)run()},8000);
+</script></body></html>
