@@ -1,0 +1,75 @@
+const cfg = window.ROLD_CONFIG || {};
+export const online = !!(cfg.url && cfg.key);
+let sb = null;
+async function client() {
+  if (!sb) {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    sb = createClient(cfg.url, cfg.key);
+  }
+  return sb;
+}
+async function userId() {
+  const c = await client();
+  let { data: { session } } = await c.auth.getSession();
+  if (!session) {
+    const r = await c.auth.signInAnonymously();
+    if (r.error) throw r.error;
+    session = r.data.session;
+  }
+  return session.user.id;
+}
+const local = () => { try { return JSON.parse(localStorage.getItem('rold-games')) || []; } catch { return []; } };
+export function username() {
+  let n = localStorage.getItem('rold-name');
+  if (!n) { n = 'Player' + Math.floor(1000 + Math.random() * 9000); localStorage.setItem('rold-name', n); }
+  return n;
+}
+export async function listGames() {
+  if (!online) return local();
+  const { data, error } = await (await client()).from('games').select('id,title,author').order('created_at', { ascending: false }).limit(60);
+  if (error) throw error;
+  return data;
+}
+export async function getGame(id) {
+  if (!online) return local().find(g => g.id === id);
+  const { data, error } = await (await client()).from('games').select('*').eq('id', id).single();
+  if (error) throw error;
+  return data;
+}
+export async function publish(id, title, parts) {
+  const row = { title, author: username(), data: { parts } };
+  if (!online) {
+    const all = local(); let g = all.find(x => x.id === id);
+    if (g) Object.assign(g, row); else all.unshift(g = { id: crypto.randomUUID(), ...row });
+    localStorage.setItem('rold-games', JSON.stringify(all));
+    return g.id;
+  }
+  await userId();
+  const t = (await client()).from('games');
+  if (id) {
+    const { data, error } = await t.update(row).eq('id', id).select('id');
+    if (error) throw error;
+    if (data.length) return id; // otherwise it's someone else's game: publish a copy
+  }
+  const { data, error } = await (await client()).from('games').insert(row).select('id').single();
+  if (error) throw error;
+  return data.id;
+}
+// Multiplayer room: send(state) goes to everyone else in the same game.
+export async function joinRoom(game, onState, onLeave) {
+  if (!online) { // tabs in the same browser only
+    const ch = new BroadcastChannel('rold-' + game);
+    ch.onmessage = e => e.data.bye ? onLeave(e.data.id) : onState(e.data);
+    return { send: s => ch.postMessage(s), leave: id => ch.postMessage({ id, bye: true }) };
+  }
+  const c = await client();
+  const ch = c.channel('game:' + game);
+  let ready = false;
+  ch.on('broadcast', { event: 's' }, m => onState(m.payload))
+    .on('broadcast', { event: 'bye' }, m => onLeave(m.payload.id))
+    .subscribe(status => { ready = status === 'SUBSCRIBED'; });
+  return {
+    send: s => ready && ch.send({ type: 'broadcast', event: 's', payload: s }),
+    leave: id => ready && ch.send({ type: 'broadcast', event: 'bye', payload: { id } })
+  };
+}
