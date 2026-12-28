@@ -10,7 +10,7 @@ import * as store from './store.js';
 const $=id=>document.getElementById(id),el=(t,text,cls)=>Object.assign(document.createElement(t),{textContent:text??'',className:cls||''});
 let key='';
 async function run(action='list',target=null,days=null){
-  try{const rows=await store.admin(key,action,target,days);sessionStorage.setItem('rold-admin',key);$('note').textContent=rows.length?'':'No players seen yet.';
+  try{let checkin='';try{await store.beat(null)}catch(e){checkin='Check-in failed: '+e.message}const rows=await store.admin(key,action,target,days);sessionStorage.setItem('rold-admin',key);$('note').textContent=checkin||(rows.length?'':'No players seen yet.');
     $('list').replaceChildren(...rows.map(p=>{const s=el('section');s.append(el('b',p.name),el('span',(p.online?' · online':' · offline')+(p.banned?' · banned '+(p.until?'until '+new Date(p.until).toLocaleString():'forever'):'')));if(p.builder)s.append(el('span','buider','bd'));s.append(el('br'));
       const btn=(t,f)=>{const b=el('button',t);b.onclick=f;s.append(b)};
       btn('Give Rolds',async()=>{const n=prompt('How many Rolds? (negative takes away)','10');if(!/^-?[0-9]{1,6}$/.test(n?.trim()||''))return;try{await store.giveRolds(key,p.uid,+n);$('note').textContent='Sent to '+p.name}catch(e){$('note').textContent=e.message}});
