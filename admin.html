@@ -4,7 +4,7 @@
 <style>*{box-sizing:border-box}body{margin:0;background:#e3e3e3;color:#222;font:16px 'Source Sans 3',Arial,sans-serif}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700;font-size:22px;text-decoration:none}
 main{max-width:640px;margin:0 auto;padding:14px}section{background:#fff;border-radius:6px;padding:12px;margin-bottom:12px;overflow-wrap:anywhere}button,input,select,textarea{font:inherit;padding:8px 12px;border:1px solid #bbb;border-radius:5px;background:#fff;margin:3px}
 button.on,#play{background:#168a43;color:#fff;border-color:#168a43}textarea{width:100%;margin:6px 0}.bd{background:#1877f2;color:#fff;border-radius:4px;padding:0 6px;margin-left:6px;font-size:13px;font-weight:700}</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="site.css"></head><body><header><a href="./">ROLD</a></header><main>
-<section><h2>Admin</h2><input id="key" type="password" placeholder="Admin key"><button id="go">Open</button><div id="note"></div></section><div id="list"></div></main>
+<section><h2>Admin</h2><input id="key" type="password" placeholder="Admin key"><button id="go">Open</button><div id="note"></div></section><div id="list"></div><h2>Reports</h2><button id="loadReports">Load reports</button><div id="reports"></div></main>
 <script src="config.js"></script><script type="module">
 import * as store from './store.js';
 const $=id=>document.getElementById(id),el=(t,text,cls)=>Object.assign(document.createElement(t),{textContent:text??'',className:cls||''});
@@ -21,4 +21,15 @@ async function run(action='list',target=null,days=null){
   catch(e){$('note').textContent=e.message;$('list').replaceChildren()}}
 $('go').onclick=()=>{key=$('key').value.trim();run()};
 setInterval(()=>{if(key&&$('list').children.length)run()},8000);
+</script><script type="module">
+import * as store from './store.js';
+const box=document.getElementById('reports'),urgent=['Child safety','Threat or violence','Self-harm or suicide'];
+async function load(done){const key=sessionStorage.getItem('rold-admin');if(!key){box.textContent='Open the admin panel with your key first.';return}
+ try{const rows=await store.reports(key,done);box.replaceChildren(...rows.sort((a,b)=>urgent.includes(b.reason)-urgent.includes(a.reason)).map(r=>{const d=document.createElement('section'),t=document.createElement('pre');d.style.whiteSpace='pre-wrap';t.style.whiteSpace='pre-wrap';
+  t.textContent=(urgent.includes(r.reason)?'URGENT · ':'')+r.reason+' · '+(r.target_name||'game')+' · '+new Date(r.created_at).toLocaleString()+'\n'+(r.details||'');d.append(t);
+  const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;d.append(b)};
+  if(r.target)btn('Ban player',()=>confirm('Ban '+r.target_name+' forever?')&&store.admin(key,'ban',r.target,0).then(()=>load()));
+  if(r.game)btn('Delete game',()=>confirm('Delete this game forever?')&&store.deleteGame(r.game,key).then(()=>load(r.id)));
+  btn('Done',()=>load(r.id));return d}));if(!rows.length)box.textContent='No open reports.'}catch(e){box.textContent=e.message}}
+document.getElementById('loadReports').onclick=()=>load();
 </script></body></html>

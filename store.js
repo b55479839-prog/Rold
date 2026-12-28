@@ -158,3 +158,9 @@ export async function saveHatPos(pos) {
   const uid = await userId();
   ok(await (await client()).from('avatars').update({ hat_pos: pos }).eq('uid', uid));
 }
+export async function report(row) {
+  await userId();
+  ok(await (await client()).from('reports').insert(row));
+}
+export const reports = (key, done = null) => call('admin_reports', { p_key: key, p_done: done });
+export const deleteGame = (id, key = null) => call('delete_game', { p_id: String(id), p_key: key });

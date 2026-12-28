@@ -71,9 +71,9 @@ function shapeGeometry(shape,size){if(!shape)return studGeometry(size);const [w,
 function setTrans(m,t){t=Math.min(1,Math.max(0,+t||0));m.userData.trans=t;Object.assign(m.material,{transparent:t>0,opacity:1-t,depthWrite:t===0,needsUpdate:true});m.castShadow=t<.5}
 const fitGeometry=(p,size)=>/truss/i.test(p.name)?trussGeometry(size):shapeGeometry(p.userData.shape,size);
 const sizeOf=p=>{const g=p.geometry.parameters;return [g.width,g.height,g.depth]};
-const snapshot=()=>parts.filter(p=>!p.userData.locked).map(p=>({name:p.name,pos:p.position.toArray(),size:sizeOf(p),rot:[p.rotation.x,p.rotation.y,p.rotation.z],color:p.material.color.getHex(),shape:p.userData.shape,trans:p.userData.trans}));
+const snapshot=()=>parts.filter(p=>!p.userData.locked).map(p=>({name:p.name,pos:p.position.toArray(),size:sizeOf(p),rot:[p.rotation.x,p.rotation.y,p.rotation.z],color:p.material.color.getHex(),shape:p.userData.shape,trans:p.userData.trans,model:p.userData.model}));
 function pushUndo(){undoStack.push(JSON.stringify(snapshot()));if(undoStack.length>60)undoStack.shift()}
-var restoring=false;function restore(list){restoring=true;select(null);parts.slice().forEach(p=>{if(!p.userData.locked){scene.remove(p);p.geometry.dispose();parts.splice(parts.indexOf(p),1)}});list.forEach(p=>{const m=createClassicStudPart(p.name,p.pos,p.size,p.color,p.shape,p.trans);m.rotation.set(p.rot[0],p.rot[1],p.rot[2])});restoring=false;select(null)}
+var restoring=false;function restore(list){restoring=true;select(null);parts.slice().forEach(p=>{if(!p.userData.locked){scene.remove(p);p.geometry.dispose();parts.splice(parts.indexOf(p),1)}});list.forEach(p=>{const m=createClassicStudPart(p.name,p.pos,p.size,p.color,p.shape,p.trans);if(p.model)m.userData.model=p.model;m.rotation.set(p.rot[0],p.rot[1],p.rot[2])});restoring=false;select(null)}
 const createClassicStudPart=(...args)=>makePart(...args);
 const snapValue=(v,step=snap)=>Math.round(v/step)*step;
 function snapObject(o){o.position.set(snapValue(o.position.x),snapValue(o.position.y),snapValue(o.position.z))}
@@ -121,7 +121,7 @@ window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return
 function endMove(e){if(!drag||e.pointerId!==drag.id)return;drag=null;orbit.enabled=!playing}
 window.addEventListener('pointerup',endMove);window.addEventListener('pointercancel',endMove);
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('add').onclick=()=>pushUndo()||createClassicStudPart('Part',[0,2,0],[4,1,4],0x9da3a8);$('duplicate').onclick=()=>{if(selected?.userData.part){pushUndo();const p=createClassicStudPart(selected.name+' Copy',selected.position.toArray().map((v,i)=>v+(i===0?2:0)),selected.geometry.parameters.width? sizeOf(selected):[4,1,4],selected.material.color.getHex());p.rotation.copy(selected.rotation)}};$('delete').onclick=()=>{if(selected?.userData.part&&!selected.userData.locked){pushUndo();scene.remove(selected);parts.splice(parts.indexOf(selected),1);select(null)}};$('ground').onclick=()=>pushUndo()||createClassicStudPart('Baseplate',[0,-.5,0],[80,1,80],0x477b43);
-function refreshExplorer(){if(restoring)return;$('explorer').innerHTML=parts.map((p,i)=>`<div data-i="${i}" style="padding:5px 4px;border-radius:3px;cursor:pointer;background:${p===selected?'#075c8c':'transparent'}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></svg> ${p.name}</div>`).join('');$('explorer').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>select(parts[+el.dataset.i]))}
+function refreshExplorer(){if(restoring)return;$('explorer').innerHTML=parts.map((p,i)=>`<div data-i="${i}" style="padding:5px 4px;border-radius:3px;cursor:pointer;background:${p===selected?'#075c8c':'transparent'}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></svg> ${p.userData.model?String(p.userData.model).replace(/[<>&]/g,'')+' › ':''}${p.name}</div>`).join('');$('explorer').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>select(parts[+el.dataset.i]))}
 function field(label,key,val){return `<label class="prop">${label}<input data-key="${key}" type="number" step="0.1" value="${Number(val).toFixed(2)}"></label>`}
 function refreshProps(){if(!selected){$('props').innerHTML='<span style="color:#9ba0a5">Select an object to edit its properties.</span>';return}let s=selected.geometry.parameters;$('props').innerHTML=`<div style="font-weight:bold;margin-bottom:8px">${selected.name}</div>${field('Pos X','px',selected.position.x)}${field('Pos Y','py',selected.position.y)}${field('Pos Z','pz',selected.position.z)}${field('Size X','sx',s.width||selected.scale.x)}${field('Size Y','sy',s.height||selected.scale.y)}${field('Size Z','sz',s.depth||selected.scale.z)}${field('Rotate Y','ry',THREE.MathUtils.radToDeg(selected.rotation.y))}`;$('props').querySelectorAll('input').forEach(inp=>inp.onchange=()=>{if(selected.userData.locked)return refreshProps();pushUndo();let v=+inp.value,k=inp.dataset.key;if(k[0]==='p')selected.position[k[1]==='x'?0:k[1]==='y'?1:2]=v;else if(k==='ry')selected.rotation.y=THREE.MathUtils.degToRad(v);else{let axis=k[1]==='x'?0:k[1]==='y'?1:2;let dims=[s.width||1,s.height||1,s.depth||1];dims[axis]=Math.max(.2,v);selected.geometry.dispose();selected.geometry=fitGeometry(selected,dims)}refreshProps()})}
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();renderer.domElement.addEventListener('pointerdown',e=>{if(playing||transform.dragging)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(parts.filter(p=>!p.userData.locked),false);if(hits.length)select(hits[0].object);else if(tool==='select')select(null)});
@@ -157,10 +157,10 @@ function updateCharacterAnimation(){if(!mixer||!modelReady||!mover)return;if(!id
 const TUNE={
   maxRungHeight:3, // tallest part that counts as a rung, in studs
   maxGap:2.2, // largest vertical gap between rungs, in studs
-  hipHeight:0,coyote:1/60,walk:16,jump:50,gravity:196.2,maxFall:250,stepUp:2.5,stepSmoothing:16,climb:11.2,topPop:25,kickOff:20,
+  hipHeight:0,coyote:.13,walk:16,jump:50,gravity:196.2,maxFall:250,stepUp:2.5,stepSmoothing:16,climb:11.2,topPop:25,kickOff:20,
   // Values below are configured approximations, not original engine constants
-  mass:14,groundKp:120,groundAccel:500,airKp:120,airAccel:143,climbApproach:170,maxSlopeDeg:45,
-  jumpKp:200,jumpTime:.05,
+  mass:14,groundKp:120,groundAccel:500,airKp:120,airAccel:143,climbApproach:170,maxSlopeDeg:89,
+  jumpKp:500,jumpTime:.5,
   turnGain:8,airTurnGain:8,turnDamping:24,turnTorque:100000,turnMaxSpeed:Infinity,turnInertia:1.5,
   balanceP:2250,balanceD:50,airBalanceP:900,airBalanceD:40,balanceTorque:600};
 // Not simulated (the editor has no water, seats or moving parts): swimming, seated, flying, ragdoll,
@@ -168,8 +168,24 @@ const TUNE={
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const WORLD=[[1,0,0],[0,1,0],[0,0,1]];
+// low-poly outline of a round or wedge part: corners, outward face planes and edge directions
+function convexHull(p){const [w,h,d]=sizeOf(p),shape=p.userData.shape,g=shape==='Ball'?new THREE.IcosahedronGeometry(.5,1).scale(w,h,d):shape==='Cylinder'?new THREE.CylinderGeometry(.5,.5,1,16).scale(w,h,d):shapeGeometry('Wedge',[w,h,d]);
+ const pos=g.attributes.position,ix=g.index,verts=[],planes=[],edges=[],seen=new Set();
+ for(let i=0;i<pos.count;i++)verts.push(new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(p.matrixWorld));
+ const mid=new THREE.Vector3().setFromMatrixPosition(p.matrixWorld);
+ for(let i=0;i<(ix?ix.count:pos.count);i+=3){const [a,b,c]=[0,1,2].map(k=>verts[ix?ix.getX(i+k):i+k]),n=b.clone().sub(a).cross(c.clone().sub(a));if(n.length()<1e-6)continue;n.normalize();if(n.dot(a.clone().sub(mid))<0)n.negate();
+  const key=n.toArray().map(v=>v.toFixed(3)).join();if(!seen.has(key)){seen.add(key);planes.push({n:n.toArray(),d:n.dot(a)})}
+  for(const [u,v] of [[a,b],[b,c],[c,a]]){const e=v.clone().sub(u);if(e.length()<1e-4)continue;e.normalize();if(!edges.some(o=>Math.abs(dot(o,e.toArray()))>.999))edges.push(e.toArray())}}
+ return {verts:verts.map(v=>v.toArray()),planes,edges}}
+function convexOverlap(centre,half,box,own){let best=null;const tests=[...own,...box.planes.map(f=>f.n)];for(const a of own)for(const b of box.edges)tests.push(cross(a,b));
+ for(const t of tests){const len=Math.hypot(t[0],t[1],t[2]);if(len<1e-5)continue;const n=[t[0]/len,t[1]/len,t[2]/len],mine=half.reduce((s,h,i)=>s+h*Math.abs(dot(own[i],n)),0),mid=dot(centre,n);
+  let lo=Infinity,hi=-Infinity;for(const v of box.verts){const x=dot(v,n);if(x<lo)lo=x;if(x>hi)hi=x}
+  const up=hi-(mid-mine),down=mid+mine-lo;if(up<=1e-5||down<=1e-5)return null;const depth=Math.min(up,down);
+  if(!best||depth<best.depth-1e-6)best={depth,n:up<down?n:[-n[0],-n[1],-n[2]]}}
+ return best}
 // smallest push that separates the upright character box from a rotated box, or null
 function overlap(centre,half,box,own=WORLD){
+  if(box.planes)return convexOverlap(centre,half,box,own);
   const gap=[centre[0]-box.c[0],centre[1]-box.c[1],centre[2]-box.c[2]];
   const tests=[...own,...box.axes];
   for(const a of own)for(const b of box.axes)tests.push(cross(a,b));
@@ -347,7 +363,7 @@ class Mover{
   steppable(b){return !b.climb&&this.top(b)<=this.p[1]+TUNE.stepUp+.001&&!(this.ladder&&this.thinPart(b))}
   blocked(){return this.hulls().some(part=>this.boxes.some(b=>this.contact(part,b)))}
   resolve(wasGrounded,dt=1/120){
-    const minUp=Math.cos(TUNE.maxSlopeDeg*Math.PI/180);
+    const minUp=Math.cos(Math.max(0,Math.min(89.9,TUNE.maxSlopeDeg))*Math.PI/180);
     for(let pass=0;pass<3;pass++)for(const part of this.hulls())for(const box of this.boxes){
       const hit=this.contact(part,box);if(!hit)continue;
       const {n,depth}=hit;
@@ -370,7 +386,7 @@ class Mover{
       const into=dot(this.v,push);if(into<0)for(let i=0;i<3;i++)this.v[i]-=push[i]*into;
     }
   }
-  covered(pt,self){return this.boxes.some(o=>o!==self&&[0,1,2].every(i=>Math.abs(dot([pt[0]-o.c[0],pt[1]-o.c[1],pt[2]-o.c[2]],o.axes[i]))<=o.h[i]+.06))}
+  covered(pt,self){return this.boxes.some(o=>o!==self&&o.planes?o.planes.every(f=>dot(f.n,pt)<=f.d+.06):o!==self&&[0,1,2].every(i=>Math.abs(dot([pt[0]-o.c[0],pt[1]-o.c[1],pt[2]-o.c[2]],o.axes[i]))<=o.h[i]+.06))}
   // like the floor script: once grounded, a floor up to 1.8 studs below the feet still lets you jump
   floorWithin(depth){const c=Math.cos(this.yaw),s=Math.sin(this.yaw),spots=[[0,0],[0,.4],[0,-.4],[0,.8],[0,-.8],[.8,.4],[.8,-.4],[-.8,.4],[-.8,-.4]];
     return spots.some(([x,z])=>{for(let d=0;d<=depth;d+=.15)if(this.covered([this.p[0]+c*x+s*z,this.p[1]-d,this.p[2]+c*z-s*x],null))return true;return false})}
@@ -378,7 +394,7 @@ class Mover{
   // R6-style floor: rays from the bottom of the torso down the leg length plus HipHeight
   support(wasGrounded){
     if(this.climbing||this.v[1]>0)return;
-    const hip=TUNE.hipHeight,c=Math.cos(this.yaw),s=Math.sin(this.yaw),minUp=Math.cos(TUNE.maxSlopeDeg*Math.PI/180),rise=wasGrounded?TUNE.stepUp:1.05,start=this.p[1]+rise+.05,reach=rise+.05+hip+(wasGrounded?.3:0);
+    const hip=TUNE.hipHeight,c=Math.cos(this.yaw),s=Math.sin(this.yaw),minUp=Math.cos(Math.max(0,Math.min(89.9,TUNE.maxSlopeDeg))*Math.PI/180),rise=wasGrounded?TUNE.stepUp:1.05,start=this.p[1]+rise+.05,reach=rise+.05+hip+(wasGrounded?.3:0);
     let floor=-Infinity,held=0,best=null;
     const highest=this.p[1]-hip+rise+Math.max(0,-this.v[1]/60);
     for(const x of [-.98,-.735,-.49,-.245,0,.245,.49,.735,.98])for(const z of [-.52,-.26,0,.26,.52]){
@@ -388,7 +404,8 @@ class Mover{
         if(wasGrounded&&this.ladder&&this.thinPart(b)&&this.top(b)>this.p[1]+1.05)continue;
         const rel=[from[0]-b.c[0],from[1]-b.c[1],from[2]-b.c[2]];
         let near=-Infinity,far=Infinity,up=0;
-        for(let i=0;i<3;i++){
+        if(b.planes){for(const f of b.planes){const o=dot(f.n,from)-f.d,d=-f.n[1];if(Math.abs(d)<1e-8){if(o>0)far=-Infinity;continue}const t=-o/d;if(d<0){if(t>near){near=t;up=f.n[1]}}else far=Math.min(far,t)}}
+        else for(let i=0;i<3;i++){
           const a=b.axes[i],o=dot(rel,a),d=-a[1];
           if(Math.abs(d)<1e-8){if(Math.abs(o)>b.h[i])far=-Infinity;continue}
           const t1=(-b.h[i]-o)/d,t2=(b.h[i]-o)/d,enter=Math.min(t1,t2);
@@ -438,11 +455,15 @@ class Mover{
     this.climbStep(dt,dirX,dirZ,wasGrounded);
     if(!wasGrounded)this.coyote=Math.max(0,(this.coyote||0)-dt);
     if(wasGrounded)this.canDrop=true;if(this.climbing)this.canDrop=false;
-    this.nearFloor=!wasGrounded&&!!this.canDrop&&this.floorWithin(1.8);
+    this.nearFloor=false; // timer only: no jumping after TUNE.coyote
     if(this.wantJump&&(wasGrounded||this.hop>0||this.coyote>0||this.nearFloor)){this.canDrop=this.nearFloor=false;if(this.hop>0){if(this.flickTop!=null){this.p[1]=Math.max(this.p[1],this.flickTop);this.soft=.35;this.flickTop=null}}this.jumpTime=TUNE.jumpTime;jumped=true;this.jumped=true;this.standJump=wasGrounded&&Math.hypot(this.v[0],this.v[2])<2&&!(this.hop>0);this.hop=0;this.coyote=0}
     this.wantJump=false;
-    if(this.jumpTime>0){this.jumpTime-=dt;this.v[1]+=(TUNE.jumpKp*(TUNE.jump-this.v[1])+TUNE.gravity)*dt;if(TUNE.jump-this.v[1]<.5)this.jumpTime=0} // stop once up to speed, so height is unchanged
-    this.v[1]=Math.max(-TUNE.maxFall,this.v[1]-TUNE.gravity*dt);
+    if(this.jumpTime>0){this.jumpTime-=dt;const err=TUNE.jump-this.v[1];
+      // blocked (ceiling): speed we built up last step is gone. Otherwise push towards the target speed
+      if(err<.5||this.v[1]<(this.jumpV??-Infinity)-5)this.jumpTime=0;
+      else{const push=Math.max(0,Math.min(TUNE.jumpKp*err,err/dt+TUNE.gravity)-(this.accY||0));this.accY=push-TUNE.gravity}}
+    if(this.jumpTime<=0){this.accY=-TUNE.gravity;this.jumpV=undefined} // stop once up to speed, so height is unchanged
+    this.v[1]=Math.max(-TUNE.maxFall,this.v[1]+(this.jumpTime>0?this.accY:-TUNE.gravity)*dt);if(this.jumpTime>0)this.jumpV=this.v[1];
     for(let i=0;i<3;i++)this.p[i]+=this.v[i]*dt;
     this.grounded=false;this.resolve(wasGrounded&&!jumped,dt);this.support(wasGrounded&&!jumped);this.lowWalls();
     if(!this.grounded)this.floor=null;
@@ -460,7 +481,7 @@ $('hipHeight').addEventListener('input',e=>{TUNE.hipHeight=Math.min(20,Math.max(
 const rig=[];
 function setupRig(){character.updateMatrixWorld(true);const shapes=[[/^Torso_\d/,[0,3,0],[2,2,1]],[/^Head_\d/,[0,4.5,0],[1.2,1,1.2]]];character.traverse(bone=>{if(!bone.isBone)return;const shape=shapes.find(x=>x[0].test(bone.name));if(shape)rig.push({bone,h:shape[2].map(v=>v/2),local:bone.matrixWorld.clone().invert().multiply(new THREE.Matrix4().makeTranslation(...shape[1]))})})}
 function limbBoxes(){character.updateMatrixWorld(true);return rig.map(r=>{const m=r.bone.matrixWorld.clone().multiply(r.local),axes=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],o=new THREE.Vector3().setFromMatrixPosition(m).sub(character.position);m.extractBasis(...axes);return {o:o.toArray(),h:r.h,axes:axes.map(a=>a.normalize().toArray())}})}
-function colliders(){return parts.map(p=>{p.updateMatrixWorld();const axes=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];p.matrixWorld.extractBasis(...axes);const s=sizeOf(p);return {climb:/truss|ladder/i.test(p.name),c:p.position.toArray(),h:axes.map((a,i)=>a.length()*s[i]/2),axes:axes.map(a=>a.normalize().toArray())}})}
+function colliders(){return parts.map(p=>{p.updateMatrixWorld();const axes=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];p.matrixWorld.extractBasis(...axes);const s=sizeOf(p);const hull=p.userData.shape?convexHull(p):null;return {...hull,climb:/truss|ladder/i.test(p.name),c:p.position.toArray(),h:axes.map((a,i)=>a.length()*s[i]/2),axes:axes.map(a=>a.normalize().toArray())}})}
 let mover=null,clock=0,editState=null;const STEP=1/240,spawnPoint=()=>{const s=parts.find(p=>p.name==='Spawn');return s?[s.position.x,s.position.y+sizeOf(s)[1]/2+.05,s.position.z]:[0,3,8]};
 function startPlay(){if(!modelReady){toast('Loading R6 character…');return}playing=true;free.id=null;free.up=free.down=0;resetStick();transform.detach();editState={camera:camera.position.clone(),target:orbit.target.clone()};orbit.enabled=false;mover=new Mover(colliders(),spawnPoint());clock=0;view.yaw=Math.PI;character.visible=true;character.position.fromArray(mover.p);updateView(character.position);$('jump').innerHTML='<svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>';$('play').classList.add('hidden');$('stop').classList.remove('hidden');$('hint').textContent='PLAY MODE · WASD / arrows · Space to jump · Drag to look · Pinch or scroll to zoom';$('mobile').style.display='flex';lockButton.style.display='block';$('status').textContent='Playing · R6'}
 function stopPlay(){if(!playing)return;if(isFull())setFull(false);playing=false;mover=null;touches.clear();resetStick();for(const k in keys)keys[k]=false;character.visible=false;camera.position.copy(editState.camera);orbit.target.copy(editState.target);orbit.enabled=true;$('jump').innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-hidden="true"><path d="M5 15l7-8 7 8"/></svg>';$('play').classList.remove('hidden');$('stop').classList.add('hidden');$('hint').textContent='EDIT MODE · WASD to fly · E/Q up/down · Shift faster · Drag to look';$('mobile').style.display='';setShiftLock(false);lockButton.style.display='none';select(selected);$('status').textContent='Ready'}
@@ -628,7 +649,7 @@ function addImported(objects){
   select(null);toast('Imported '+used.length+' parts'+(found.length>used.length?' (limit 2000)':''))}
 const importButton=Object.assign(document.createElement('button'),{textContent:'Import'});$('load').after(importButton);
 importButton.onclick=()=>{if(playing)return;const input=Object.assign(document.createElement('input'),{type:'file'});
-  input.onchange=async()=>{const file=input.files[0];if(!file)return;try{addImported(await parseRbxm(new Uint8Array(await file.arrayBuffer())))}catch(e){console.warn(e);toast('Import failed: '+e.message)}};input.click()};
+  input.onchange=async()=>{const file=input.files[0];if(!file)return;try{const found=await parseRbxm(new Uint8Array(await file.arrayBuffer())),before=new Set(parts);addImported(found);const model=file.name.replace(/\.[^.]+$/,'').replace(/[<>&"']/g,'').slice(0,40);for(const p of parts)if(!before.has(p))p.userData.model=model;refreshExplorer()}catch(e){console.warn(e);toast('Import failed: '+e.message)}};input.click()};
 const free={yaw:0,pitch:0,id:null,x:0,y:0,up:0,down:0};
 {camera.lookAt(orbit.target);const e=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');free.yaw=e.y;free.pitch=e.x;
 const el=renderer.domElement;
@@ -644,7 +665,7 @@ const k=c=>keys[c]?1:0,speed=24*dt*(k('ShiftLeft')||k('ShiftRight')?3:1);
 let f=k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown')-move.z,r=k('KeyD')+k('ArrowRight')-k('KeyA')-k('ArrowLeft')+move.x;const l=Math.max(1,Math.hypot(f,r));
 camera.translateZ(-f/l*speed);camera.translateX(r/l*speed);camera.position.y+=(Math.max(k('KeyE'),k('Space'),free.up)-Math.max(k('KeyQ'),free.down))*speed}
 let prev=performance.now();function animate(now){requestAnimationFrame(animate);updateMoveGizmo();const dt=Math.min((now-prev)/1000,.05);prev=now;menuTick(dt);if(mixer)(restoreClimbPose(),mixer.update(dt),applyClimbPose(dt));if(playing){const fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-move.z,side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+move.x,l=Math.max(1,Math.hypot(fwd,side)),c=Math.cos(view.yaw),s=Math.sin(view.yaw),x=(side*c-fwd*s)/l,z=(-side*s-fwd*c)/l;if(keys.Space||free.up)mover.jump(); /* hold to keep jumping */const firstPerson=view.dist<1;character.visible=!firstPerson;mover.lockYaw=shiftLock||firstPerson?view.yaw+Math.PI:null;mover.limbs=rig.length?limbBoxes():null;clock+=dt;while(clock>=STEP){mover.last=[...mover.p];mover.step(STEP,x,z);clock-=STEP}if(mover.p[1]<-50){mover.p=spawnPoint();mover.v=[0,0,0];mover.last=null}const from=mover.last||mover.p,mix=clock/STEP;character.position.set(...mover.p.map((v,i)=>from[i]+(v-from[i])*mix));mover.stepOffset=(mover.stepOffset||0)*Math.exp(-TUNE.stepSmoothing*dt);character.position.y+=mover.stepOffset;if(mover.grounded&&mover.wasAir)mover.dip=.1;mover.wasAir=!mover.grounded&&!mover.climbing;mover.dip=Math.max(0,(mover.dip||0)-dt*.5);character.position.y-=mover.dip; // legs sink 0.1 studs on landing, back up in 0.2 s
-   character.rotation.set(0,mover.yaw,0);updateCharacterAnimation();updateView(character.position,dt);$('coords').textContent=mover.p.map(v=>v.toFixed(1)).join(', ')}else flyCamera(dt);const r=$('viewport').getBoundingClientRect();const pr=renderer.getPixelRatio();if(renderer.domElement.width!==Math.floor(r.width*pr)||renderer.domElement.height!==Math.floor(r.height*pr)){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()}renderer.render(scene,camera)}requestAnimationFrame(animate);
+   character.rotation.set(0,mover.yaw,0);updateCharacterAnimation();updateView((playing&&others.get(spectating)?.body.position)||character.position,dt);$('coords').textContent=mover.p.map(v=>v.toFixed(1)).join(', ')}else flyCamera(dt);const r=$('viewport').getBoundingClientRect();const pr=renderer.getPixelRatio();if(renderer.domElement.width!==Math.floor(r.width*pr)||renderer.domElement.height!==Math.floor(r.height*pr)){renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()}renderer.render(scene,camera)}requestAnimationFrame(animate);
 new ResizeObserver(()=>{const r=$('viewport').getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/Math.max(1,r.height);camera.updateProjectionMatrix()}).observe($('viewport'));
 
 // ---- publishing + multiplayer ----
@@ -660,7 +681,7 @@ if(playId){loading=document.createElement('div');loading.style.cssText='position
 let gameId=params.get('edit');
 // Games come from strangers, so keep only safe values
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d,vec=(a,d)=>[0,1,2].map(i=>num(a?.[i],d));
-const clean=list=>(Array.isArray(list)?list:[]).slice(0,2000).map(p=>({name:String(p.name||'Part').replace(/[<>&"']/g,'').slice(0,40),pos:vec(p.pos,0),size:vec(p.size,1).map(v=>Math.min(2048,Math.max(.05,v))),rot:vec(p.rot,0),color:num(p.color,0x9da3a8)&0xffffff,shape:['Ball','Cylinder','Wedge'].includes(p.shape)?p.shape:undefined,trans:Math.min(1,Math.max(0,+p.trans||0))}));
+const clean=list=>(Array.isArray(list)?list:[]).slice(0,2000).map(p=>({name:String(p.name||'Part').replace(/[<>&"']/g,'').slice(0,40),pos:vec(p.pos,0),size:vec(p.size,1).map(v=>Math.min(2048,Math.max(.05,v))),rot:vec(p.rot,0),color:num(p.color,0x9da3a8)&0xffffff,shape:['Ball','Cylinder','Wedge'].includes(p.shape)?p.shape:undefined,trans:Math.min(1,Math.max(0,+p.trans||0)),model:p.model?String(p.model).slice(0,40):undefined}));
 const addButton=(text,fn)=>{const b=Object.assign(document.createElement('button'),{textContent:text,onclick:fn});$('play').before(b);return b};
 
 // ---- in-game topbar, chat and player list ----
@@ -929,4 +950,27 @@ setInterval(()=>{if(playing&&!sandbox)startScript();else if(!playing&&sandbox)st
  for(const t of panel.querySelectorAll('textarea')){t.spellcheck=false;t.style.cssText='width:100%;height:40vh;font:13px monospace;box-sizing:border-box';t.onkeydown=e=>e.stopPropagation();t.oninput=()=>setLighting({...scene.userData.lighting,[t.dataset.k]:t.value,script:''})}
  for(const i of panel.querySelectorAll('[data-core]'))i.oninput=()=>setLighting({...scene.userData.lighting,core:{...scene.userData.lighting?.core,[i.dataset.core]:i.value}});
  $('jDone').onclick=()=>panel.classList.add('hidden');$('play').addEventListener('click',()=>{panel.classList.add('hidden');drop.classList.add('hidden')})}
+// ---- Models: group parts; dragging one part moves its whole model ----
+var spectating=null;
+const mates=()=>selected?.userData.model?parts.filter(p=>p.userData.model===selected.userData.model):[];
+{let last=null,at=new THREE.Vector3();const follow=()=>{requestAnimationFrame(follow);if(playing||selected!==last){last=selected;if(selected)at.copy(selected.position);return}
+  if(!selected||selected.position.equals(at))return;const d=selected.position.clone().sub(at);at.copy(selected.position);for(const p of mates())if(p!==selected)p.position.add(d)};follow();
+ const panel=document.createElement('div');panel.className='section hidden';panel.style.cssText='position:fixed;right:8px;top:50px;width:220px;background:#2b2d30;z-index:32;border-radius:6px';
+ panel.innerHTML='<h3>Model</h3><input id="mName" maxlength="40" placeholder="Model name"><button data-m="add">Add selected part</button><button data-m="remove">Remove part</button><button data-m="copy">Duplicate model</button><button data-m="delete">Delete model</button><button data-m="close">Done</button><p>Moving one part moves its whole model.</p>';
+ document.body.append(panel);const b=document.createElement('button');b.textContent='Model';$('undo').after(b);b.onclick=()=>{if(playing)return;panel.classList.toggle('hidden');$('mName').value=selected?.userData.model||$('mName').value};$('mName').onkeydown=e=>e.stopPropagation();
+ panel.querySelectorAll('[data-m]').forEach(btn=>btn.onclick=()=>{const a=btn.dataset.m;if(a==='close')return panel.classList.add('hidden');if(playing||!selected||selected.userData.locked)return toast('Select a part first');pushUndo();
+  if(a==='add'){const n=$('mName').value.replace(/[<>&"']/g,'').trim();if(!n)return toast('Type a model name');selected.userData.model=n}
+  else if(a==='remove')delete selected.userData.model;
+  else{const group=mates();if(!group.length)return toast('This part is not in a model');
+   if(a==='copy'){const name=(selected.userData.model+' copy').slice(0,40),list=clean(snapshot().filter(p=>p.model===selected.userData.model)).map(p=>({...p,model:name,pos:[p.pos[0]+4,p.pos[1],p.pos[2]+4]}));restore([...snapshot(),...list])}
+   else restore(snapshot().filter(p=>p.model!==selected.userData.model))}
+  refreshExplorer()})}
+// ---- Players: spectate or report someone in the game ----
+if(new URLSearchParams(location.search).get('play')){const b=document.createElement('button'),panel=document.createElement('div');b.textContent='Players';b.style.cssText='position:fixed;left:8px;bottom:45%;z-index:40;opacity:.8';
+ panel.style.cssText='position:fixed;left:8px;top:90px;max-height:40vh;overflow:auto;background:#2b2d30;color:#fff;padding:8px;border-radius:6px;z-index:41';panel.hidden=true;document.body.append(b,panel);
+ const draw=()=>{const mk=(t,f)=>{const x=document.createElement('button');x.textContent=t;x.onclick=f;return x};
+  panel.replaceChildren(mk(spectating?'Stop spectating':'Close',()=>{if(spectating){spectating=null;draw()}else panel.hidden=true}),mk('Report game',()=>report(null,null)),
+   ...[...others].map(([id,o])=>{const d=document.createElement('div');d.append(o.name+' ',mk('Spectate',()=>{spectating=id;panel.hidden=true}),mk('Report',()=>report(o.uid,o.name)));return d}))};
+ const report=(uid,name)=>import('./report.js').then(m=>m.openReport({game:new URLSearchParams(location.search).get('play'),uid,name,chat:[...$('chatlog').children].slice(-20).map(l=>l.textContent).join('\n')}));
+ b.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)draw()}}
 </script></body></html>
