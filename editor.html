@@ -810,7 +810,9 @@ if(!playId){
   const who=text=>say(null,text);
   let room=null,last='',sentAt=0,seen=false;
   const drop=id=>{const o=others.get(id);if(!o)return;scene.remove(o.body);o.tag.remove();o.bubble?.remove();stop(o.snd,'run');stop(o.snd,'fall');others.delete(id)};
-  const onState=s=>{if(!modelReady||!s||s.id===me||!Array.isArray(s.p))return;let o=others.get(s.id);
+  let heard=false,failed=false;
+  const onStatus=(st,err)=>who(st==='SUBSCRIBED'?'Multiplayer connected':'Multiplayer: '+st+(err?' '+err.message:''));
+  const receive=s=>{if(!modelReady||!s||s.id===me||!Array.isArray(s.p))return;let o=others.get(s.id);
     if(!o){if(others.size>=15)return;const body=cloneSkinned(character);body.visible=true;avatar.applyColors(THREE,body,s.c);scene.add(body);const mix=new THREE.AnimationMixer(body);
       const tag=Object.assign(document.createElement('div'),{className:'nametag',textContent:String(s.n).slice(0,20)});document.body.append(tag);
       o={name:String(s.n).slice(0,20),msg:s.m?.[0],body,mix,tag,acts:{},now:null,target:new THREE.Vector3(...vec(s.p,0)),yaw:num(s.y),heading:num(s.y),snd:{},bubble:null};body.position.copy(o.target);others.set(s.id,o)}
@@ -818,6 +820,8 @@ if(!playId){
     if(Array.isArray(s.m)&&s.m[0]!==o.msg){o.msg=s.m[0];const text=String(s.m[1]).slice(0,120);say(o.name,text,o.uid);addBubble(o,text)}
     o.target.set(...vec(s.p,0));o.yaw=num(s.y);o.at=performance.now();
     if(o.now!==s.a&&actions[s.a]){const next=o.acts[s.a]||=o.mix.clipAction(actions[s.a].getClip());if(s.a==='Jump'){next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true}const f=FADE[s.a]??.18;o.acts[o.now]?.fadeOut(f);next.reset().fadeIn(f).play();o.now=s.a}};
+  const onState=s=>{if(!heard&&s&&s.id!==me){heard=true;who('Receiving '+String(s.n).slice(0,20))}
+    try{receive(s)}catch(e){console.error(e);if(!failed){failed=true;who('Player error: '+e.message)}}};
   let before=performance.now();
   const tick=t=>{requestAnimationFrame(tick);const dt=Math.min((t-before)/1000,.1);before=t;
     if(seen&&!playing){location.href='./';return}
@@ -837,7 +841,7 @@ if(!playId){
   await check();if(!out)setInterval(check,4000);
   if(!out)try{const g=await store.getGame(playId);loadStep(g);document.title=g.title;restore(clean(g.data.parts)),setLighting(g.data.lighting);
     while(!modelReady)await new Promise(r=>setTimeout(r,100));
-    startPlay();seen=true;room=await store.joinRoom(playId,onState,drop)}
+    startPlay();seen=true;room=await store.joinRoom(playId,onState,drop,onStatus)}
   catch(e){console.error(e);who('Could not load this game')}
 }
 
@@ -972,5 +976,5 @@ if(new URLSearchParams(location.search).get('play')){const b=document.createElem
   panel.replaceChildren(mk(spectating?'Stop spectating':'Close',()=>{if(spectating){spectating=null;draw()}else panel.hidden=true}),mk('Report game',()=>report(null,null)),
    ...[...others].map(([id,o])=>{const d=document.createElement('div');d.append(o.name+' ',mk('Spectate',()=>{spectating=id;panel.hidden=true}),mk('Report',()=>report(o.uid,o.name)));return d}))};
  const report=(uid,name)=>import('./report.js').then(m=>m.openReport({game:new URLSearchParams(location.search).get('play'),uid,name,chat:[...$('chatlog').children].slice(-20).map(l=>l.textContent).join('\n')}));
- b.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)draw()}}
+ b.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)draw()};let seen="";setInterval(()=>{const k=[...others.keys()].join();if(!panel.hidden&&k!==seen){seen=k;draw()}},1000)}
 </script></body></html>

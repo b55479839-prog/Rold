@@ -56,7 +56,7 @@ export async function publish(id, title, parts, lighting) {
   return data.id;
 }
 // Multiplayer room: send(state) goes to everyone else in the same game.
-export async function joinRoom(game, onState, onLeave) {
+export async function joinRoom(game, onState, onLeave, onStatus = () => {}) {
   if (!online) { // tabs in the same browser only
     const ch = new BroadcastChannel('rold-' + game);
     ch.onmessage = e => e.data.bye ? onLeave(e.data.id) : onState(e.data);
@@ -67,7 +67,7 @@ export async function joinRoom(game, onState, onLeave) {
   let ready = false;
   ch.on('broadcast', { event: 's' }, m => onState(m.payload))
     .on('broadcast', { event: 'bye' }, m => onLeave(m.payload.id))
-    .subscribe(status => { ready = status === 'SUBSCRIBED'; });
+    .subscribe((status, error) => { ready = status === 'SUBSCRIBED'; onStatus(status, error); });
   return {
     send: s => ready && ch.send({ type: 'broadcast', event: 's', payload: s }),
     leave: id => ready && ch.send({ type: 'broadcast', event: 'bye', payload: { id } })
@@ -164,3 +164,36 @@ export async function report(row) {
 }
 export const reports = (key, done = null) => call('admin_reports', { p_key: key, p_done: done });
 export const deleteGame = (id, key = null) => call('delete_game', { p_id: String(id), p_key: key });
+
+// ---- accounts: your name + a password. The "email" is made from the name and never receives mail ----
+async function loginId(name) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name.trim().toLowerCase()));
+  return 'u' + [...new Uint8Array(hash)].slice(0, 20).map(b => b.toString(16).padStart(2, '0')).join('') + '@users.rold-three.vercel.app';
+}
+const taken = e => /already|registered|exists/i.test(e.message) ? new Error('That name already has an account') : e;
+export async function account() {
+  const { data: { session } } = await (await client()).auth.getSession();
+  return session && !session.user.is_anonymous ? session.user : null;
+}
+export async function signUp(password) {
+  await userId(); // upgrades the current guest, so Rolds, items and games stay
+  const c = await client(), first = await c.auth.updateUser({ email: await loginId(username()), data: { name: username() } });
+  if (first.error) throw taken(first.error);
+  const second = await c.auth.updateUser({ password });
+  if (second.error) throw second.error;
+  await c.auth.refreshSession();
+}
+export async function signIn(name, password) {
+  const r = await (await client()).auth.signInWithPassword({ email: await loginId(name), password });
+  if (r.error) throw new Error('Wrong name or password');
+  localStorage.setItem('rold-name', r.data.user.user_metadata?.name || name.trim());
+}
+export async function renameAccount(name) {
+  if (!(await account())) return;
+  const r = await (await client()).auth.updateUser({ email: await loginId(name), data: { name } });
+  if (r.error) throw taken(r.error);
+}
+export async function signOut() {
+  await (await client()).auth.signOut();
+  for (const k of ['rold-name', 'rold-hat', 'rold-hat-pos']) localStorage.removeItem(k);
+}

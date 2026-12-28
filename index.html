@@ -30,7 +30,7 @@ main{flex:1;padding:20px 28px;min-width:0}h1,h2{font-weight:400}
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import {online,username,listGames,people,friend,beat,ratings,getGame,saveAvatar,avatars} from './store.js';
+import {online,username,listGames,people,friend,beat,ratings,getGame,account,signUp,signIn,signOut,renameAccount,saveAvatar,avatars} from './store.js';
 import {avatarSVG,loadColors} from './avatar.js';
 saveAvatar(loadColors()).catch(e=>console.warn(e));
 const $=id=>document.getElementById(id),el=(tag,cls,text)=>Object.assign(document.createElement(tag),{className:cls||'',textContent:text||''});
@@ -66,7 +66,17 @@ setNav(innerWidth>600);$('nav').onclick=()=>setNav(wrap.classList.contains('clos
   canvas.onpointermove=e=>{if(drag===null)return;turn+=(e.clientX-drag)*.02;drag=e.clientX};
   const frame=t=>{requestAnimationFrame(frame);mixer.update(Math.min((t-before)/1000,.1));before=t;holder.rotation.y=turn;renderer.render(scene,camera)};requestAnimationFrame(frame);
 })().catch(e=>{console.warn(e);$('colors').textContent='Avatar preview could not load'});
-$('rename').onclick=()=>{const n=(prompt('Your name',username())||'').trim().slice(0,20);if(n){localStorage.setItem('rold-name',n);$('me').textContent=n}};
+$('rename').onclick=async()=>{const n=(prompt('Your name',username())||'').trim().slice(0,20);if(!n)return;try{if(online)await renameAccount(n);localStorage.setItem('rold-name',n);$('me').textContent=n}catch(e){alert(e.message)}};
+{const btn=document.createElement('button');btn.textContent='Log in / Sign up';$('rename').after(btn);
+ if(online)account().then(u=>{if(u)btn.textContent='Log out'}).catch(e=>console.warn(e));
+ btn.onclick=async()=>{if(!online)return alert('Accounts need the online setup.');
+  if(await account()){if(confirm('Log out of '+username()+'?')){await signOut();location.reload()}return}
+  const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:8px;width:min(300px,90vw)';
+  d.innerHTML='<h2 style="margin-top:0">Account</h2><form><input name="user" maxlength="20" placeholder="Name" autocomplete="username" style="width:100%"><input name="pass" type="password" minlength="6" required placeholder="Password (6+ characters)" autocomplete="current-password" style="width:100%"><button value="in">Log in</button> <button value="up">Sign up</button> <button value="x" formnovalidate>Cancel</button><p></p></form><small>Sign up uses your current name. Log in with that name and password. A forgotten password cannot be reset.</small>';
+  const f=d.querySelector('form');f.user.value=username();
+  f.onsubmit=async e=>{e.preventDefault();const act=e.submitter?.value;if(act==='x')return d.remove();
+   try{if(act==='up'){if(f.user.value.trim()!==username())throw Error('To sign up with another name, use Change name first');await signUp(f.pass.value)}else await signIn(f.user.value,f.pass.value);location.reload()}catch(x){f.querySelector('p').textContent=x.message}};
+  document.body.append(d);d.showModal()}}
 if(!online)$('note').textContent='Test mode: games and players stay on this device until config.js is filled in.';
 function draw(){
   const q=$('q').value.toLowerCase(),list=games.filter(g=>g.title.toLowerCase().includes(q));
