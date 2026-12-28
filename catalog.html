@@ -30,7 +30,7 @@ async function preview(){const [THREE,{GLTFLoader},{OBJLoader}]=await Promise.al
  const body=new THREE.Group(),model=(await new GLTFLoader().loadAsync('avatar.glb')).scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
  let box=new THREE.Box3().setFromObject(model);model.scale.setScalar(5/(box.max.y-box.min.y));model.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(model);model.position.y=-box.min.y;body.add(model);scene.add(body);applyColors(THREE,model,loadColors());
  const hats={};for(const [id,color] of [['tophat',0x27c2ff],['bucket',0x9aa4ad]]){const o=await new OBJLoader().loadAsync(id+'.obj'),m=new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide});o.traverse(c=>{if(c.isMesh)c.material=m});
-  const g=new THREE.Group();g.add(o);if(id==='tophat'){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.set(-c.x,-b.min.y,-c.z);g.scale.setScalar(.85)}g.visible=false;body.add(g);hats[id]=g}
+  const g=new THREE.Group();g.add(o);if(id==='bucket')o.rotation.y=Math.PI;if(id==='tophat'){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.set(-c.x,-b.min.y,-c.z);g.scale.setScalar(.85)}g.visible=false;body.add(g);hats[id]=g}
  showHat=()=>{for(const [id,g] of Object.entries(hats)){g.visible=id===hat;g.position.set(pos[0],4.5+(id==='tophat'?.3:0)+pos[1],pos[2])}};showHat();
  let drag=null;$('view').onpointerdown=e=>{drag=e.clientX;$('view').setPointerCapture(e.pointerId)};$('view').onpointermove=e=>{if(drag!==null){body.rotation.y+=(e.clientX-drag)/60;drag=e.clientX}};$('view').onpointerup=()=>drag=null;
  renderer.setAnimationLoop(()=>renderer.render(scene,camera))}
