@@ -74,14 +74,14 @@ $('rename').onclick=async()=>{const n=(prompt('Your name',username())||'').trim(
   const f=d.querySelector('form');f.onsubmit=async e=>{e.preventDefault();if(e.submitter?.value==='x')return d.remove();
    try{await report({reason:'Account recovery',target_name:f.user.value.trim(),details:'Proof: '+f.proof.value+'\nContact: '+f.contact.value});f.innerHTML='<p>Sent. An admin will contact you.</p>';setTimeout(()=>d.remove(),2000)}catch(x){f.querySelector('p').textContent=x.message}};
   document.body.append(d);d.showModal()};
- if(online)account().then(u=>{if(u)btn.textContent='Log out'}).catch(e=>console.warn(e));
+ if(online)$('rename').hidden=true,account().then(u=>{if(u){btn.textContent='Log out';$('rename').hidden=false}$('me').textContent=username()}).catch(e=>console.warn(e));
  btn.onclick=async()=>{if(!online)return alert('Accounts need the online setup.');
   if(await account()){if(confirm('Log out of '+username()+'?')){await signOut();location.reload()}return}
   const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:8px;width:min(300px,90vw)';
-  d.innerHTML='<h2 style="margin-top:0">Account</h2><form><input name="user" maxlength="20" placeholder="Name" autocomplete="username" style="width:100%"><input name="pass" type="password" minlength="6" required placeholder="Password (6+ characters)" autocomplete="current-password" style="width:100%"><button value="in">Log in</button> <button value="up">Sign up</button> <button value="x" formnovalidate>Cancel</button><p></p></form><small>Sign up uses your current name. Log in with that name and password. A forgotten password cannot be reset.</small>';
-  const f=d.querySelector('form');f.user.value=username();
+  d.innerHTML='<h2 style="margin-top:0">Account</h2><form><input name="user" maxlength="20" placeholder="Name" autocomplete="username" style="width:100%"><input name="pass" type="password" minlength="6" required placeholder="Password (6+ characters)" autocomplete="current-password" style="width:100%"><button value="in">Log in</button> <button value="up">Sign up</button> <button value="x" formnovalidate>Cancel</button><p></p></form><small>Sign up with a name and password, then log in with them. A forgotten password cannot be reset.</small>';
+  const f=d.querySelector('form');f.user.value=localStorage.getItem('rold-account')?username():'';
   f.onsubmit=async e=>{e.preventDefault();const act=e.submitter?.value;if(act==='x')return d.remove();
-   try{if(act==='up'){if(f.user.value.trim()!==username())throw Error('To sign up with another name, use Change name first');await signUp(f.pass.value)}else await signIn(f.user.value,f.pass.value);location.reload()}catch(x){f.querySelector('p').textContent=x.message}};
+   try{if(act==='up'){await signUp(f.pass.value,f.user.value)}else await signIn(f.user.value,f.pass.value);location.reload()}catch(x){f.querySelector('p').textContent=x.message}};
   document.body.append(d);d.showModal()}}
 if(!online)$('note').textContent='Test mode: games and players stay on this device until config.js is filled in.';
 function draw(){

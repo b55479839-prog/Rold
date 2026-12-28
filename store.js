@@ -19,7 +19,13 @@ async function userId() {
   return session.user.id;
 }
 const local = () => { try { return JSON.parse(localStorage.getItem('rold-games')) || []; } catch { return []; } };
+// guests get a fixed number; only signed-up accounts have a chosen name
 export function username() {
+  if (online && !localStorage.getItem('rold-account')) {
+    let g = localStorage.getItem('rold-guest');
+    if (!g) { g = 'Guest' + Math.floor(1000000 + Math.random() * 9000000); localStorage.setItem('rold-guest', g); }
+    return g;
+  }
   let n = localStorage.getItem('rold-name');
   if (!n) { n = 'Player' + Math.floor(1000 + Math.random() * 9000); localStorage.setItem('rold-name', n); }
   return n;
@@ -173,15 +179,21 @@ async function loginId(name) {
 const taken = e => /already|registered|exists/i.test(e.message) ? new Error('That name already has an account') : e;
 export async function account() {
   const { data: { session } } = await (await client()).auth.getSession();
-  return session && !session.user.is_anonymous ? session.user : null;
+  const user = session && !session.user.is_anonymous ? session.user : null;
+  if (user) { localStorage.setItem('rold-account', '1'); if (user.user_metadata?.name) localStorage.setItem('rold-name', user.user_metadata.name); }
+  else localStorage.removeItem('rold-account');
+  return user;
 }
-export async function signUp(password) {
+export async function signUp(password, name) {
+  name = name.trim().slice(0, 20);
+  if (!name || /^guest/i.test(name)) throw new Error('Pick a name that does not start with Guest');
   await userId(); // upgrades the current guest, so Rolds, items and games stay
-  const c = await client(), first = await c.auth.updateUser({ email: await loginId(username()), data: { name: username() } });
+  const c = await client(), first = await c.auth.updateUser({ email: await loginId(name), data: { name } });
   if (first.error) throw taken(first.error);
   const second = await c.auth.updateUser({ password });
   if (second.error) throw second.error;
   await c.auth.refreshSession();
+  localStorage.setItem('rold-name', name); localStorage.setItem('rold-account', '1');
 }
 const reserved = name => name.trim().toLowerCase() === 'owner';
 export async function signIn(name, password) {
@@ -189,8 +201,11 @@ export async function signIn(name, password) {
   const r = await (await client()).auth.signInWithPassword({ email: await loginId(name), password });
   if (r.error) throw new Error('Wrong name or password');
   localStorage.setItem('rold-name', r.data.user.user_metadata?.name || name.trim());
+  localStorage.setItem('rold-account', '1');
 }
 export async function renameAccount(name) {
+  if (!(await account())) throw new Error('Sign up to choose a name');
+  if (/^guest/i.test(name)) throw new Error('That name is reserved');
   if (reserved(name)) throw new Error('That name is reserved');
   if (!(await account())) return;
   const r = await (await client()).auth.updateUser({ email: await loginId(name), data: { name } });
@@ -198,6 +213,6 @@ export async function renameAccount(name) {
 }
 export async function signOut() {
   await (await client()).auth.signOut();
-  for (const k of ['rold-name', 'rold-hat', 'rold-hat-pos']) localStorage.removeItem(k);
+  for (const k of ['rold-account', 'rold-name', 'rold-hat', 'rold-hat-pos']) localStorage.removeItem(k);
 }
 export const resetPassword = (key, name, password) => call('admin_reset_password', { p_key: key, p_name: name, p_password: password });
