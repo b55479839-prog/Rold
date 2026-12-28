@@ -30,6 +30,7 @@ async function load(done){const key=sessionStorage.getItem('rold-admin');if(!key
   const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;d.append(b)};
   if(r.target)btn('Ban player',()=>confirm('Ban '+r.target_name+' forever?')&&store.admin(key,'ban',r.target,0).then(()=>load()));
   if(r.game)btn('Delete game',()=>confirm('Delete this game forever?')&&store.deleteGame(r.game,key).then(()=>load(r.id)));
+  if(r.reason==='Account recovery')btn('Reset password',async()=>{const pw=prompt('Only continue if you are SURE this person owns '+r.target_name+'. New temporary password (8+ characters):');if(!pw)return;try{await store.resetPassword(key,r.target_name,pw);alert('Done. Send them the password privately.');load(r.id)}catch(e){alert(e.message)}});
   btn('Done',()=>load(r.id));return d}));if(!rows.length)box.textContent='No open reports.'}catch(e){box.textContent=e.message}}
 document.getElementById('loadReports').onclick=()=>load();
 </script></body></html>

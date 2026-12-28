@@ -183,12 +183,15 @@ export async function signUp(password) {
   if (second.error) throw second.error;
   await c.auth.refreshSession();
 }
+const reserved = name => name.trim().toLowerCase() === 'owner';
 export async function signIn(name, password) {
+  if (reserved(name)) throw new Error('This account cannot be logged into');
   const r = await (await client()).auth.signInWithPassword({ email: await loginId(name), password });
   if (r.error) throw new Error('Wrong name or password');
   localStorage.setItem('rold-name', r.data.user.user_metadata?.name || name.trim());
 }
 export async function renameAccount(name) {
+  if (reserved(name)) throw new Error('That name is reserved');
   if (!(await account())) return;
   const r = await (await client()).auth.updateUser({ email: await loginId(name), data: { name } });
   if (r.error) throw taken(r.error);
@@ -197,3 +200,4 @@ export async function signOut() {
   await (await client()).auth.signOut();
   for (const k of ['rold-name', 'rold-hat', 'rold-hat-pos']) localStorage.removeItem(k);
 }
+export const resetPassword = (key, name, password) => call('admin_reset_password', { p_key: key, p_name: name, p_password: password });
