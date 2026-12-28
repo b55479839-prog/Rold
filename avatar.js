@@ -45,3 +45,8 @@ export function avatarSVG(colors) {
   const r = (x, y, w, ht, f) => `<rect x="${x}" y="${y}" width="${w}" height="${ht}" fill="${f}" stroke="#0004" stroke-width=".5"/>`;
   return `<svg viewBox="0 0 40 46" width="36" height="42" aria-hidden="true">${r(14,2,12,11,h)}<path d="M17 6v2M23 6v2M17 10q3 2 6 0" stroke="#111" fill="none"/>${r(10,13,20,17,t)}${r(1,13,9,17,ra)}${r(30,13,9,17,la)}${r(10,30,10,15,rl)}${r(20,30,10,15,ll)}</svg>`;
 }
+// hat offset in studs from its normal spot, kept inside a 2.5 stud sphere
+export function clampHat(p) {
+  const v = [0, 1, 2].map(i => Number(p?.[i]) || 0), len = Math.hypot(...v);
+  return len > 2.5 ? v.map(n => n * 2.499 / len) : v;
+}

@@ -138,3 +138,23 @@ export async function avatars(ids) {
   const rows = ok(await (await client()).from('avatars').select('uid,colors').in('uid', ids));
   return Object.fromEntries(rows.map(r => [r.uid, r.colors]));
 }
+const call = async (fn, args) => { await userId(); return ok(await (await client()).rpc(fn, args)); };
+export const claimDaily = () => call('claim_daily');
+export const buy = item => call('buy', { p_item: item });
+export const wear = item => call('wear', { p_item: item });
+export const giveRolds = (key, target, amount) => call('give_rolds', { p_key: key, p_target: target, p_amount: amount });
+export async function wallet() {
+  const uid = await userId(), c = await client();
+  const w = ok(await c.from('wallets').select('rolds,streak,last').eq('uid', uid).maybeSingle());
+  const items = ok(await c.from('owned').select('item').eq('uid', uid)).map(r => r.item);
+  return { rolds: w?.rolds || 0, streak: w?.streak || 0, last: w?.last, items };
+}
+export async function hats(ids) {
+  if (!online || !ids.length) return {};
+  const rows = ok(await (await client()).from('avatars').select('uid,hat,hat_pos').in('uid', ids));
+  return Object.fromEntries(rows.map(r => [r.uid, { id: r.hat, pos: r.hat_pos }]));
+}
+export async function saveHatPos(pos) {
+  const uid = await userId();
+  ok(await (await client()).from('avatars').update({ hat_pos: pos }).eq('uid', uid));
+}
