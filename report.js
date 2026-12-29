@@ -1,5 +1,5 @@
 import * as store from './store.js';
-const REASONS = ['Child safety', 'Threat or violence', 'Self-harm or suicide', 'Sexual content', 'Hate or harassment', 'Personal information', 'Scam or cheating', 'Other'];
+const REASONS = ['Child safety', 'Threat or violence', 'Self-harm or suicide', 'Sexual content', 'Gore build', 'Fetish build', 'Hate or harassment', 'Personal information', 'Scam or cheating', 'Other'];
 export function openReport({ game = null, uid = null, name = null, chat = '' }) {
   const d = document.createElement('dialog');
   d.style.cssText = 'border:0;border-radius:8px;width:min(320px,90vw)';
