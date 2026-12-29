@@ -1,7 +1,8 @@
 // first visit: confirm, then paste the Discord invite. A speed bump, not real bot protection.
 (() => {
   try { if (localStorage.getItem('rold-gate')) return; } catch { return; }
-  const LINK = 'https://discord.gg/dV9F4CwExf';
+  const HASH = 'c062b166221beae52eb38e29d9426cd4b62f031abb7b546b209340872d6ef622'; // fingerprint of the invite, so the link itself is not in this file
+  const isInvite = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v.replace(/\/$/, ''))))].map(b => b.toString(16).padStart(2, '0')).join('') === HASH;
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:18px "Source Sans 3",sans-serif;text-align:center';
   document.documentElement.append(box);
@@ -10,9 +11,9 @@
     box.querySelector('h2').textContent = title;
     box.querySelector('div').innerHTML = extra;
     const input = box.querySelector('input'); input.placeholder = placeholder; input.onkeydown = e => e.stopPropagation();
-    box.querySelector('form').onsubmit = e => { e.preventDefault(); if (ok(input.value.trim())) next(); else box.querySelector('p').textContent = 'That is not right, try again.'; };
+    box.querySelector('form').onsubmit = async e => { e.preventDefault(); if (await ok(input.value.trim())) next(); else box.querySelector('p').textContent = 'That is not right, try again.'; };
   }
   step('Type: Confirm to Confirm your Real', '', 'Confirm', v => v.toLowerCase() === 'confirm', () =>
-    step('Paste the discord link to play:', `<p>its <a href="${LINK}" target="_blank" rel="noopener" style="color:#fff">${LINK}</a></p>`, 'Paste it here', v => v.replace(/\/$/, '') === LINK,
+    step('Paste the discord link to play:', '', 'Paste it here', isInvite,
       () => { localStorage.setItem('rold-gate', '1'); box.remove(); }));
 })();
