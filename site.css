@@ -8,3 +8,9 @@ section,.card,.person{border-radius:3px!important;box-shadow:0 1px 4px #19191933
 .card:hover{box-shadow:0 1px 8px #1919197a}.card small{color:#757575}
 main button:not(:disabled),dialog button{background:#168a43!important;border:1px solid #168a43!important;color:#fff!important;border-radius:3px!important}
 #play,#claim:not(:disabled),.person button.go{background:#02b757!important;border-color:#02b757!important}
+/* sidebar with icons, greeting and tabs */
+nav a{display:flex!important;align-items:center;gap:12px;font-weight:400!important;font-size:17px}
+nav a.get{justify-content:center;background:#168a43;color:#fff!important;border-radius:4px;margin-top:10px}
+#hello{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+#head{width:96px;height:96px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0004;object-fit:cover;flex-shrink:0}
+body[data-tab=home] .t-avatar,body[data-tab=home] .t-friends,body[data-tab=avatar] :is(.t-home,.t-friends),body[data-tab=friends] :is(.t-home,.t-avatar){display:none!important}
