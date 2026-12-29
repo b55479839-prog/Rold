@@ -907,7 +907,10 @@ function scriptWorker(){const list={},touch={},post=m=>postMessage(m);let id=0;
  const shape=kind=>(o={})=>{const s={kind,...o},n=++id;post({ui:n,props:s});return new Proxy(s,{get:(t,k)=>k==='remove'?()=>post({ui:n}):t[k],set(t,k,v){t[k]=v;post({ui:n,props:t});return true}})};
  const value=(type,keys)=>new Proxy({},{set(t,k,v){if(keys.includes(k)){t[k]=v;post({set:k,value:v})}return true}});
  const world={part:n=>list[n]||null,say:t=>post({say:String(t)}),every:(s,f)=>setInterval(f,Math.max(.05,s)*1000),wait:s=>new Promise(r=>setTimeout(r,s*1000)),CallTween};
- const player={...world,AddUI:{Text:shape('Text'),Box:shape('Box'),Circle:shape('Circle'),Ellipse:shape('Ellipse'),Wedge:shape('Wedge')},
+ const Teleport=(x,y,z)=>post({tp:[x,y,z]});
+ const CreatePart=(o={})=>{const d={name:'Part',position:[0,2,0],size:[4,4,4],color:'#9da3a8',transparency:0,...o};post({create:d});make(d);return list[d.name]};
+ const RemovePart=name=>{delete list[name];delete touch[name];post({remove:name})};
+ const player={...world,Teleport,CreatePart,RemovePart,AddUI:{Text:shape('Text'),Box:shape('Box'),Circle:shape('Circle'),Ellipse:shape('Ellipse'),Wedge:shape('Wedge')},
    Health:{SetTo:v=>post({set:'health',value:v})},CharacterCore:value('core',['Walkspeed','WalkSpeed','Jumppower','JumpPower']),Camera:value('cam',['Zoom'])};
  const fail=e=>post({say:'Javaaa error: '+e.message});
  onmessage=e=>{const m=e.data;if(m.parts){m.parts.forEach(make);const F=Object.getPrototypeOf(async()=>{}).constructor;
@@ -934,6 +937,10 @@ function drawUI(n,o){if(!o){shapes.get(n)?.remove();shapes.delete(n);return}let 
  if(text){e.style.color=color;e.style.font='bold 18px Arial';e.style.textShadow='0 1px 2px #000';e.textContent=String(o.text??'').slice(0,200);return}
  e.style.background=color;if(o.kind==='Circle'){e.style.height='auto';e.style.aspectRatio='1'}if(/Circle|Ellipse/.test(o.kind))e.style.borderRadius='50%';if(o.kind==='Wedge')e.style.clipPath='polygon(0 100%,100% 0,100% 100%)'}
 addEventListener('message',e=>{if(!sandbox||e.source!==sandbox.contentWindow)return;const m=e.data||{};
+ if('create' in m){const d=m.create||{},ok=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);if(!ok(d.position)||!ok(d.size)||parts.length>=900)return;
+  restoring=true;makePart(String(d.name).slice(0,40),d.position,d.size.map(v=>Math.min(200,Math.max(.2,v))),new THREE.Color(String(d.color)).getHex());restoring=false;select(null);if(mover)mover.boxes=colliders();return}
+ if('remove' in m){const gone=snapshot().filter(x=>x.name!==String(m.remove));restore(gone);if(mover)mover.boxes=colliders();return}
+ if('tp' in m){if(mover&&Array.isArray(m.tp)&&m.tp.every(Number.isFinite)){mover.p=[...m.tp];mover.v=[0,0,0]}return}
  if('say' in m)return toast(String(m.say).slice(0,150));if('ui' in m)return drawUI(m.ui,m.props);if('set' in m)return setValue(String(m.set),m.value);
  const p=parts.find(x=>x.name===m.name);if(!p)return;
  if(m.key==='color')p.material.color.set(String(m.value));
