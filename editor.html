@@ -938,7 +938,7 @@ function drawUI(n,o){if(!o){shapes.get(n)?.remove();shapes.delete(n);return}let 
  e.style.background=color;if(o.kind==='Circle'){e.style.height='auto';e.style.aspectRatio='1'}if(/Circle|Ellipse/.test(o.kind))e.style.borderRadius='50%';if(o.kind==='Wedge')e.style.clipPath='polygon(0 100%,100% 0,100% 100%)'}
 addEventListener('message',e=>{if(!sandbox||e.source!==sandbox.contentWindow)return;const m=e.data||{};
  if('create' in m){const d=m.create||{},ok=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);if(!ok(d.position)||!ok(d.size)||parts.length>=900)return;
-  restoring=true;makePart(String(d.name).slice(0,40),d.position,d.size.map(v=>Math.min(200,Math.max(.2,v))),new THREE.Color(String(d.color)).getHex());restoring=false;select(null);if(mover)mover.boxes=colliders();return}
+  restoring=true;makePart(String(d.name).slice(0,40),d.position,d.size.map(v=>Math.min(200,Math.max(.2,v))),new THREE.Color(String(d.color)).getHex(),undefined,+d.transparency||0);restoring=false;select(null);if(mover)mover.boxes=colliders();return}
  if('remove' in m){const gone=snapshot().filter(x=>x.name!==String(m.remove));restore(gone);if(mover)mover.boxes=colliders();return}
  if('tp' in m){if(mover&&Array.isArray(m.tp)&&m.tp.every(Number.isFinite)){mover.p=[...m.tp];mover.v=[0,0,0]}return}
  if('say' in m)return toast(String(m.say).slice(0,150));if('ui' in m)return drawUI(m.ui,m.props);if('set' in m)return setValue(String(m.set),m.value);
