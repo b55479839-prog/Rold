@@ -1051,7 +1051,10 @@ var MATERIALS=['Brick','Cobblestone','Concrete','CorrodedMetal','DiamondPlate','
 const textures=new Map();
 function setMaterial(p,name){const m=p.material;if(Array.isArray(m)||p.userData.mat===name)return;p.userData.studMap??=m.map;p.userData.mat=name;
  if(!MATERIALS.includes(name)){delete p.userData.mat;m.map=p.userData.studMap}else{const tile=p.userData.shape?1:8,key=name+tile;let t=textures.get(key);
-  if(!t){t=new THREE.TextureLoader().load('textures/'+name+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(1/tile,1/tile);textures.set(key,t)}m.map=t}
+  if(!t){const loader=new THREE.TextureLoader(),use=img=>{t.image=img.image;t.needsUpdate=true};
+   const missing=()=>{textures.delete(key);for(const x of parts)if(x.userData.mat===name){x.material.map=x.userData.studMap;x.material.needsUpdate=true}toast('Could not load '+name+'.jpg: upload the textures folder')};
+   // look in textures/ first, then next to editor.html (phone uploads often drop the folder)
+   t=loader.load('textures/'+name+'.jpg',undefined,undefined,()=>loader.load(name+'.jpg',use,undefined,missing));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(1/tile,1/tile);textures.set(key,t)}m.map=t}
  m.needsUpdate=true}
 const safe=v=>String(v||'').replace(/[<>&"'`]/g,'').trim().slice(0,40);
 const tree=()=>({...scene.userData.lighting?.tree});
@@ -1064,7 +1067,7 @@ function movers(p){const set=new Set(descendants(p.name)),m=p.userData.model;
  if(p.userData.weld)for(const x of parts)if(x.userData.weld===p.userData.weld)set.add(x);set.delete(p);return [...set]}
 const ICON={Part:'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',Model:'M3 3h8v8H3zM13 13h8v8h-8zM13 3h8v8h-8zM3 13h8v8H3z',Folder:'M3 6h6l2 2h10v11H3z',
  Explorer:'M5 4v13h6M5 9h6M11 7h9v4h-9zM11 15h9v4h-9z',Lighting:'M9 18h6M10 21h4M12 3a6 6 0 00-3 11v2h6v-2a6 6 0 00-3-11z',CharacterCoreScripts:'M12 9a3 3 0 100-6 3 3 0 000 6zM6 21v-6a6 6 0 0112 0v6M9 21v-5M15 21v-5'};
-const treeIcon=k=>/Scripts$/.test(k)&&k!=='CharacterCoreScripts'?'<img src="textures/script.png" width="16" height="16" alt="">':`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+const treeIcon=k=>/Scripts$/.test(k)&&k!=='CharacterCoreScripts'?'<img src="textures/script.png" onerror="this.onerror=null;this.src=\'script.png\'" width="16" height="16" alt="">':`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
 function drawTree(box){const t=tree(),rows=[],seen=new Set();
  const row=(name,kind,depth,part)=>{const d=document.createElement('button');d.style.cssText=`display:flex;gap:6px;align-items:center;width:100%;text-align:left;padding:4px 4px 4px ${6+depth*14}px;border:0;background:${part&&part===selected?'#1e6fd0':'transparent'};color:inherit;touch-action:manipulation;user-select:none;-webkit-user-select:none`;
   d.innerHTML=treeIcon(kind)+'<span></span>';d.lastChild.textContent=name;d.onclick=()=>{if(!d.held&&part)select(part)};hold(d,()=>({name,part}));rows.push(d)};
