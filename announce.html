@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD announcements</title>
+<style>body{margin:0 auto;max-width:480px;padding:16px;font:16px "Source Sans 3",sans-serif;background:#e3e3e3}input,textarea,button{width:100%;box-sizing:border-box;font:inherit;padding:10px;margin:6px 0}button{background:#168a43;color:#fff;border:0;border-radius:4px}</style></head><body>
+<h2>Post an announcement</h2>
+<form id="f"><input id="url" type="password" placeholder="Discord webhook URL" required autocomplete="off"><textarea id="text" rows="6" maxlength="1900" placeholder="What changed?" required></textarea><button>Post to Discord</button></form><p id="note"></p>
+<script>
+// The webhook is kept only on this device, never written into this file
+const $=id=>document.getElementById(id);
+try{$('url').value=localStorage.getItem('rold-webhook')||''}catch{}
+$('f').onsubmit=async e=>{e.preventDefault();const url=$('url').value.trim();
+ if(!/^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(url)){$('note').textContent='That is not a Discord webhook URL.';return}
+ try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'**ROLD update**\n'+$('text').value,allowed_mentions:{parse:[]}})});
+  if(!r.ok)throw Error('Discord said '+r.status);try{localStorage.setItem('rold-webhook',url)}catch{}$('text').value='';$('note').textContent='Posted!'}
+ catch(x){$('note').textContent='Failed: '+x.message}};
+</script></body></html>
