@@ -216,3 +216,10 @@ export async function signOut() {
   for (const k of ['rold-account', 'rold-name', 'rold-hat', 'rold-hat-pos']) localStorage.removeItem(k);
 }
 export const resetPassword = (key, name, password) => call('admin_reset_password', { p_key: key, p_name: name, p_password: password });
+export async function bio(uid) {
+  return ok(await (await client()).from('avatars').select('bio').eq('uid', uid).maybeSingle())?.bio || '';
+}
+export async function saveBio(text) {
+  const uid = await userId();
+  ok(await (await client()).from('avatars').update({ bio: text }).eq('uid', uid));
+}

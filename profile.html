@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD profile</title>
-<style>body{margin:0;background:#e3e3e3;font:16px Arial,sans-serif;color:#222}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700}main{max-width:600px;margin:auto;padding:14px;overflow-wrap:anywhere}p{background:#fff;padding:8px;border-radius:6px}input,button{font:inherit;padding:8px}input{width:65%}</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="site.css"></head><body>
-<header><a href="./">ROLD</a></header><main><h1 id="name">Messages</h1><canvas id="view" width="200" height="250" style="display:block;background:#fff;border-radius:6px" hidden></canvas><button id="add" hidden>Add friend</button><div id="games"></div><div id="list"></div><form id="form" hidden><input id="body" maxlength="300" placeholder="Message" required> <button>Send</button></form><p id="note" hidden></p></main>
+<style>body{margin:0;background:#e3e3e3;font:16px Arial,sans-serif;color:#222}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700}main{max-width:600px;margin:auto;padding:14px;overflow-wrap:anywhere}p{background:#fff;padding:8px;border-radius:6px}input,button{font:inherit;padding:8px}input{width:65%}</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="site.css"><script src="gate.js"></script></head><body>
+<header><a href="./">ROLD</a></header><main><style>.top{display:flex;gap:14px;flex-wrap:wrap;background:#fff;padding:14px;margin-bottom:12px}#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}#games p{margin:0;min-height:60px;font-weight:600}</style>
+<div class="top"><canvas id="view" width="200" height="250" style="display:block;background:#fff;border-radius:6px" hidden></canvas><div style="flex:1;min-width:180px"><h1 id="name" style="margin:0">Messages</h1><p id="stats" style="padding:0"></p><p id="bio" style="padding:0;white-space:pre-wrap"></p><button id="edit" hidden>Edit bio</button></div></div><h3 id="gh" hidden>Games</h3><button id="add" hidden>Add friend</button><div id="games"></div><div id="list"></div><form id="form" hidden><input id="body" maxlength="300" placeholder="Message" required> <button>Send</button></form><p id="note" hidden></p></main>
 <script src="config.js"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as store from './store.js';
@@ -23,7 +24,10 @@ async function preview(){
 if(uid)preview().catch(e=>console.warn(e));
 try{if(!store.online)throw Error('Messages need the online setup in config.js.');
  if(uid){$('name').textContent=name+' #'+uid.slice(0,4);if(uid!==await store.myId()){$('form').hidden=$('add').hidden=false}
-  $('games').replaceChildren(...(await store.gamesBy(uid)).map(g=>link(g.title,'game.html?id='+g.id)))}
+  const games=await store.gamesBy(uid);$('gh').hidden=false;$('games').replaceChildren(...games.map(g=>link(g.title,'game.html?id='+g.id)));
+  const hat=(await store.hats([uid]).catch(()=>({})))[uid]?.id;$('stats').textContent=games.length+' games · Wearing: '+({tophat:'Top hat',bucket:'Bucket'}[hat]||'no hat');
+  const showBio=async()=>$('bio').textContent=await store.bio(uid).catch(()=>'')||'No bio yet.';await showBio();
+  if(uid===await store.myId()){$('edit').hidden=false;$('edit').onclick=async()=>{const t=prompt('About you (max 200)',$('bio').textContent);if(t===null)return;try{await store.saveAvatar((await import('./avatar.js')).loadColors());await store.saveBio(t.slice(0,200));await showBio()}catch(e){fail(e)}}}}
  await draw();setInterval(()=>draw().catch(fail),4000)}catch(e){fail(e)}
 $('add').onclick=()=>store.friend(uid,'add').then(()=>$('add').textContent='Sent').catch(fail);
 $('form').onsubmit=async e=>{e.preventDefault();const t=$('body').value.trim();if(!t)return;try{await store.sendMessage(uid,t);$('body').value='';await draw()}catch(x){fail(x)}};
