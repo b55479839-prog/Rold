@@ -191,7 +191,7 @@ export async function signUp(password, name) {
   const c = await client(), first = await c.auth.updateUser({ email: await loginId(name), data: { name } });
   if (first.error) throw taken(first.error);
   const second = await c.auth.updateUser({ password });
-  if (second.error) throw second.error;
+  if (second.error) throw new Error('Password was not saved: ' + second.error.message);
   await c.auth.refreshSession();
   localStorage.setItem('rold-name', name); localStorage.setItem('rold-account', '1');
 }
@@ -199,7 +199,7 @@ const reserved = name => name.trim().toLowerCase() === 'owner';
 export async function signIn(name, password) {
   if (reserved(name)) throw new Error('This account cannot be logged into');
   const r = await (await client()).auth.signInWithPassword({ email: await loginId(name), password });
-  if (r.error) throw new Error('Wrong name or password');
+  if (r.error) throw new Error(/invalid login/i.test(r.error.message) ? 'Wrong name or password' : 'Log in failed: ' + r.error.message);
   localStorage.setItem('rold-name', r.data.user.user_metadata?.name || name.trim());
   localStorage.setItem('rold-account', '1');
 }
@@ -223,3 +223,24 @@ export async function saveBio(text) {
   const uid = await userId();
   ok(await (await client()).from('avatars').update({ bio: text }).eq('uid', uid));
 }
+export const flagSpam = () => call('flag_spam');
+
+// ---- search, dashboard, invites, forum ----
+const db = async () => client();
+export async function allGames() {
+  if (!online) return [];
+  return ok(await (await db()).from('games').select('id,title,author,owner,created_at,info:data->lighting').order('created_at', { ascending: false }).limit(200));
+}
+export async function invite(recipient, game, title) {
+  const uid = await userId(), c = await db();
+  await c.from('invites').delete().eq('sender', uid).eq('recipient', recipient);
+  ok(await c.from('invites').insert({ recipient, game: String(game), game_title: String(title).slice(0, 60), sender_name: username() }));
+}
+export async function invites() {
+  const uid = await userId();
+  return ok(await (await db()).from('invites').select('*').eq('recipient', uid).gte('created_at', new Date(Date.now() - 6e5).toISOString()));
+}
+export async function dropInvite(id) { ok(await (await db()).from('invites').delete().eq('id', id)); }
+export async function posts() { await userId(); return ok(await (await db()).from('posts').select('*').order('created_at', { ascending: false }).limit(200)); }
+export async function addPost(row) { await userId(); ok(await (await db()).from('posts').insert({ ...row, name: username() })); }
+export const reviewPosts = (key, id = null, approve = null) => call('review_posts', { p_key: key, p_id: id, p_approve: approve });

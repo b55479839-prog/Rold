@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Javaaa Forums</title>
+<style>body{margin:0;font-size:16px}header{padding:10px 16px}header a{font-weight:700}main{max-width:700px;margin:auto;padding:14px}section{background:#fff;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}input,select,textarea,button{font:inherit;padding:8px;margin:3px 3px 3px 0;max-width:100%}textarea{width:100%;box-sizing:border-box}pre{white-space:pre-wrap;font-family:monospace!important}</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/site.css"><script src="js/gate.js"></script></head>
+<body><header><a href="./">ROLD</a></header><main><h1>Javaaa Forums</h1><section><b>New post</b><input id="title" maxlength="80" placeholder="Title" style="width:100%;box-sizing:border-box"><textarea id="body" rows="5" maxlength="3000" placeholder="Ask a question or share some Javaaa"></textarea><button id="send">Send for review</button></section><p id="note"></p><div id="list"></div></main><script src="config.js"></script><script type="module">
+import * as store from './js/store.js';
+const $=id=>document.getElementById(id),make=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e},fail=e=>$('note').textContent=e.message;
+
+const key=sessionStorage.getItem('rold-admin');
+async function draw(){const me=await store.myId();let rows=await store.posts();if(key)rows=[...await store.reviewPosts(key),...rows.filter(r=>r.approved)];
+ $('list').replaceChildren(...rows.map(r=>{const s=make('section');s.append(make('h3',r.title),make('small','by '+r.name+(r.approved?'':' · waiting for review')),make('pre',r.body));
+  if(key&&!r.approved)for(const [t,ok] of [['Approve',true],['Reject',false]]){const b=make('button',t);b.onclick=()=>store.reviewPosts(key,r.id,ok).then(draw).catch(fail);s.append(b)}
+  return s}));if(!rows.length)$('list').textContent='No posts yet.'}
+$('send').onclick=async()=>{const title=$('title').value.trim(),body=$('body').value.trim();if(!title||!body)return fail(Error('Add a title and some text'));
+ try{await store.addPost({title,body});$('title').value=$('body').value='';$('note').textContent='Sent. It shows for everyone after review.';await draw()}catch(e){fail(e)}};
+draw().catch(fail);
+</script><script type="module" src="./js/notify.js"></script></body></html>

@@ -8,6 +8,9 @@ const items = [
   ['Friends', '#friends', 'M9 11a3.500 3.500 0 100-7 3.500 3.500 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.500 3.500 0 010 7M18 14c3 .600 4 3 4 6'],
   ['Avatar', '#avatar', 'M9 3h6v5H9zM6 10h12v7H6zM3 10v7M21 10v7M9 17v4M15 17v4'],
   ['Catalog', 'catalog.html', 'M5 8h14l-1 13H6zM9 8a3 3 0 016 0'],
+  ['Search', 'search.html', 'M10 17a7 7 0 100-14 7 7 0 000 14zM15 15l6 6'],
+  ['Dashboard', 'dashboard.html', 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z'],
+  ['Javaaa Forums', 'forum.html', 'M3 5h13v9H9l-4 4v-4H3zM16 9h5v8h-2v3l-3-3h-5'],
   ['Create', 'editor.html', 'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3'],
   ['What’s new', '#news', 'M3 10v4h4l9 5V5l-9 5zM19 9v6'],
   ['Admin', 'admin.html', 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z']

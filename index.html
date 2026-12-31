@@ -20,7 +20,7 @@ main{flex:1;padding:20px 28px;min-width:0}h1,h2{font-weight:400}
 .thumb{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:56px;color:#fff}
 .card div:not(.thumb){padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.card small{color:#888}
 @media(max-width:600px){nav{width:110px}main{padding:12px}header{gap:8px;padding:0 8px}header .logo b{display:none}}
-</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="site.css"><script src="gate.js"></script><script src="scroller.js"></script></head><body>
+</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/site.css"><script src="./js/gate.js"></script><script src="./js/scroller.js"></script></head><body>
 <header><button id="nav" aria-label="Menu"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAZCAYAAABQDyyRAAAAAXNSR0IArs4c6QAAALFJREFUSA3tlkEOgjAQRR01QWLigo2uvf8NvAGHYFvdsDAhZaP4PkI8QYsJM8lLS0h47bRMxjbfMIYdbEHzlDHw8Te8QPNRWMYYb0OmkAtvKbd2u4cK94MxW5jZGVk7p7wIIdS57JOrwPfLAA9XuMBBLyBF6Mx7uEMDrURC0hMcQZcx5QJ0+Tp4Qj+LNC72F+BecfzFEWgRXoi8EHkhWm8l8kKkDHhHNGaATHhHtEhH9AGxP6cupGQ++AAAAABJRU5ErkJggg==" width="24" height="24" style="object-fit:contain;display:block" alt=""></button><a class="logo" href="./"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 2H62V62H2ZM4 32a28 17 0 1 0 56 0a28 17 0 1 0-56 0Z"/><text x="32" y="38" text-anchor="middle" fill="currentColor" font-family="Source Sans 3,Arial,sans-serif" font-size="18" font-weight="700">2016</text></svg><b>ROLD</b></a><a href="./">Games</a><a href="editor.html">Develop</a><input id="q" placeholder="Search games and people"></header>
 <div class="wrap"><nav><strong id="me"></strong><a href="./">Home</a><a href="editor.html">Create a game</a><button id="rename">Change name</button><a href="catalog.html">Catalog</a><a href="#" onclick="document.getElementById('log').showModal();return false">What’s new</a><a href="#" id="mine">My profile</a><a href="profile.html">Messages</a><a href="admin.html">Admin</a></nav>
 <main><div id="hello" class="t-home"><img id="head" alt="Your avatar"><h1 id="greet">Hello!</h1></div><p id="note"></p><h2 class="t-avatar">Avatar</h2><p class="t-avatar"><a href="catalog.html">Hats and hat position →</a></p><div id="avatar" class="t-avatar"><canvas id="view"></canvas><div id="colors"></div></div><div id="social" class="t-friends"><h2 id="socialTitle">Friends</h2><div id="people"></div></div><h2 class="t-home">Games</h2><div id="games" class="t-home">Loading…</div></main></div>
@@ -30,13 +30,13 @@ main{flex:1;padding:20px 28px;min-width:0}h1,h2{font-weight:400}
 <script src="config.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import {online,username,listGames,people,friend,beat,ratings,getGame,account,signUp,signIn,signOut,renameAccount,myId,report,saveAvatar,avatars} from './store.js';
-import {avatarSVG,loadColors} from './avatar.js';
+import {online,username,listGames,people,friend,beat,ratings,getGame,account,signUp,signIn,signOut,renameAccount,myId,report,saveAvatar,avatars} from './js/store.js';
+import {avatarSVG,loadColors} from './js/avatar.js';
 saveAvatar(loadColors()).catch(e=>console.warn(e));
 const $=id=>document.getElementById(id),el=(tag,cls,text)=>Object.assign(document.createElement(tag),{className:cls||'',textContent:text||''});
 const shots=new Map(); // small isometric picture of each map
 async function preview(box,id){try{if(!shots.has(id))shots.set(id,getGame(id).then(shot));const url=await shots.get(id);if(url){box.textContent='';box.style.background=`#afd3e0 url(${url}) center/cover`}}catch(e){console.warn(e)}}
-function shot(game){const list=(game?.data?.parts||[]).filter(p=>Array.isArray(p.pos)&&Array.isArray(p.size)&&!(p.trans>.9)&&Math.max(p.size[0],p.size[2])<200).slice(0,600);if(!list.length)return null;
+function shot(game){const thumb=game?.data?.lighting?.thumb;if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(thumb))return thumb;const list=(game?.data?.parts||[]).filter(p=>Array.isArray(p.pos)&&Array.isArray(p.size)&&!(p.trans>.9)&&Math.max(p.size[0],p.size[2])<200).slice(0,600);if(!list.length)return null;
  const iso=(x,y,z)=>[(x-z)*.87,(x+z)*.5-y],faces=[];
  for(const p of list){const [x,y,z]=p.pos,[w,h,d]=p.size.map(v=>v/2),c=Number(p.color)||0x9da3a8;
   for(const [k,pts] of [[1.15,[[-w,h,-d],[w,h,-d],[w,h,d],[-w,h,d]]],[.8,[[-w,-h,d],[w,-h,d],[w,h,d],[-w,h,d]]],[.6,[[w,-h,-d],[w,-h,d],[w,h,d],[w,h,-d]]]])
@@ -51,11 +51,11 @@ const wrap=document.querySelector('.wrap'),setNav=open=>{wrap.classList.toggle('
 setNav(innerWidth>600);$('nav').onclick=()=>setNav(wrap.classList.contains('closed'));
 // avatar preview, loaded separately so the game list never waits for it
 (async()=>{
-  const [THREE,{GLTFLoader},avatar]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),import('./avatar.js')]);
+  const [THREE,{GLTFLoader},avatar]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),import('./js/avatar.js')]);
   const colors=avatar.loadColors(),canvas=$('view'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(200,250,false);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,200/250,.1,100);camera.position.set(0,3.2,11);camera.lookAt(0,2.6,0);
   const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(3,6,8);scene.add(new THREE.HemisphereLight(0xffffff,0x69717a,2),sun);
-  const gltf=await new GLTFLoader().loadAsync('avatar.glb'),model=gltf.scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+  const gltf=await new GLTFLoader().loadAsync('models/avatar.glb'),model=gltf.scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
   let box=new THREE.Box3().setFromObject(model);model.scale.setScalar(5/(box.max.y-box.min.y));model.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(model);model.position.y=-box.min.y;
   const holder=new THREE.Group();holder.add(model);scene.add(holder);avatar.applyColors(THREE,model,colors);
   const mixer=new THREE.AnimationMixer(model),idle=gltf.animations.find(c=>c.name.split('|').pop()==='Idle');if(idle)mixer.clipAction(idle).play();
@@ -121,7 +121,7 @@ const ping=async()=>{if(document.visibilityState!=='visible')return;try{await be
 ping();setInterval(ping,10000);
 try{games=await listGames();draw();votes=await ratings(games.map(g=>g.id)).catch(()=>[]);draw()}catch(e){$('games').textContent='Could not load games: '+e.message}
 </script><script type="module">
-import {username} from "./store.js";
+import {username} from "./js/store.js";
 const greet=()=>document.getElementById("greet").textContent="Hello, "+username()+"!";greet();setTimeout(greet,2000);
 </script>
-<script src="side.js"></script></body></html>
+<script src="./js/side.js"></script><script type="module" src="./js/shelf.js"></script><script type="module" src="./js/notify.js"></script></body></html>
