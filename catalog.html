@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROLD Catalog</title>
-<style>body{margin:0;background:#e3e3e3;font:16px Arial,sans-serif;color:#222}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700}main{max-width:700px;margin:auto;padding:14px}section{background:#fff;border-radius:6px;padding:12px;margin-bottom:12px}#items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}#items section{text-align:center;margin:0}button{font:inherit;padding:8px 14px;border:0;border-radius:5px;background:#168a43;color:#fff}button:disabled{background:#aaa}svg{vertical-align:-.2em}#days span{display:inline-block;padding:4px 8px;margin:2px;border:1px solid #ccc;border-radius:4px}#days .done{background:#d8f0e0}</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/site.css"><script src="./js/gate.js"></script><script src="./js/scroller.js"></script></head><body>
+<style>body{margin:0;background:#e3e3e3;font:16px Arial,sans-serif;color:#222}header{background:#168a43;padding:10px 16px}header a{color:#fff;font-weight:700}main{max-width:700px;margin:auto;padding:14px}section{background:#fff;border-radius:6px;padding:12px;margin-bottom:12px}#items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}#items section{text-align:center;margin:0}button{font:inherit;padding:8px 14px;border:0;border-radius:5px;background:#168a43;color:#fff}button:disabled{background:#aaa}svg{vertical-align:-.2em}#days span{display:inline-block;padding:4px 8px;margin:2px;border:1px solid #ccc;border-radius:4px}#days .done{background:#d8f0e0}</style><link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="./site.css"><script src="./gate.js"></script><script src="./scroller.js"></script></head><body>
 <header><a href="./">ROLD</a></header><main><h1>Catalog</h1><section><b>Balance: <span id="bal">–</span></b><h3>Daily reward</h3><div id="days"></div><button id="claim">Claim</button></section><section><h3 style="margin-top:0">Your hat</h3><canvas id="view" width="260" height="300" style="display:block;margin:auto;max-width:100%;touch-action:none"></canvas>
 <div id="move"></div><button id="reset">Reset position</button></section><div id="items"></div><p id="note"></p></main>
 <script src="config.js"></script><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
-import * as store from './js/store.js';
-import {loadColors,applyColors,clampHat} from './js/avatar.js';
+import * as store from './store.js';
+import {loadColors,applyColors,clampHat} from './avatar.js';
 const $=id=>document.getElementById(id);
 const coin='<svg width="18" height="18" viewBox="0 0 20 20" aria-label="Rolds"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffef6"/><stop offset=".5" stop-color="#f3e9c6"/><stop offset="1" stop-color="#cdbd84"/></linearGradient></defs><circle cx="10" cy="10" r="9" fill="url(#g)" stroke="#a8955a"/><path d="M7 14V6h4a2.3 2.3 0 010 4.6H7m4 0l2.5 3.4" fill="none" stroke="#8d7a3f" stroke-width="1.6"/></svg>';
 const items={tophat:['Top hat',4,'<path d="M10 45h60v7H10zM22 12h36v33H22z" fill="#27c2ff"/>'],bucket:['Bucket',6,'<path d="M20 18h40l8 36H12z" fill="#9aa4ad"/><path d="M14 52q26 26 52 0" fill="none" stroke="#555" stroke-width="3"/>']};
@@ -27,9 +27,9 @@ $('reset').onclick=()=>setPos([0,0,0]);
 async function preview(){const [THREE,{GLTFLoader},{OBJLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/loaders/OBJLoader.js')]);
  const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true,alpha:true}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(40,260/300,.1,100);camera.position.set(0,4,12);camera.lookAt(0,3.4,0);
  const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(3,6,8);scene.add(new THREE.HemisphereLight(0xffffff,0x69717a,2),sun);
- const body=new THREE.Group(),model=(await new GLTFLoader().loadAsync('models/avatar.glb')).scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+ const body=new THREE.Group(),model=(await new GLTFLoader().loadAsync('./avatar.glb')).scene;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
  let box=new THREE.Box3().setFromObject(model);model.scale.setScalar(5/(box.max.y-box.min.y));model.updateMatrixWorld(true);box=new THREE.Box3().setFromObject(model);model.position.y=-box.min.y;body.add(model);scene.add(body);applyColors(THREE,model,loadColors());
- const hats={};for(const [id,color] of [['tophat',0x27c2ff],['bucket',0x9aa4ad]]){const o=await new OBJLoader().loadAsync('models/'+id+'.obj'),m=new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide});o.traverse(c=>{if(c.isMesh)c.material=m});
+ const hats={};for(const [id,color] of [['tophat',0x27c2ff],['bucket',0x9aa4ad]]){const o=await new OBJLoader().loadAsync('./'+id+'.obj'),m=new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide});o.traverse(c=>{if(c.isMesh)c.material=m});
   const g=new THREE.Group();g.add(o);if(id==='bucket')o.rotation.y=Math.PI;if(id==='tophat'){const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.set(-c.x,-b.min.y,-c.z);g.scale.setScalar(.85)}g.visible=false;body.add(g);hats[id]=g}
  showHat=()=>{for(const [id,g] of Object.entries(hats)){g.visible=id===hat;g.position.set(pos[0],4.5+(id==='tophat'?.3:0)+pos[1],pos[2])}};showHat();
  let drag=null;$('view').onpointerdown=e=>{drag=e.clientX;$('view').setPointerCapture(e.pointerId)};$('view').onpointermove=e=>{if(drag!==null){body.rotation.y+=(e.clientX-drag)/60;drag=e.clientX}};$('view').onpointerup=()=>drag=null;
@@ -37,4 +37,4 @@ async function preview(){const [THREE,{GLTFLoader},{OBJLoader}]=await Promise.al
 preview().catch(e=>$('note').textContent=e.message);
 $('claim').onclick=()=>act(store.claimDaily);
 if(store.online)act(()=>{});else $('note').textContent='The catalog needs the online setup in config.js.';
-</script><script type="module" src="./js/notify.js"></script></body></html>
+</script><script type="module" src="./notify.js"></script></body></html>
